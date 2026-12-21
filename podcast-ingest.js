@@ -6,6 +6,7 @@
 // image, RSS manifest entry, and a monthly ElevenLabs credit ledger.
 
 import { MODELS, postMessages, readMessage } from "./anthropic.js";
+import { toSpokenText } from "./ai-podcast.js";
 
 // CHANGED 2026-09-24: Haiku 4.5 -> Sonnet 5. Haiku repeatedly ignored the
 // longer rules in SYSTEM_PROMPT (e.g. the Sep 24 reflection used the retired
@@ -48,7 +49,10 @@ const MONTHLY_CREDIT_BUDGET = 42000; // was 36000 (Oct 9), 92000 before that
 const SHARED_ACCOUNT_RESERVE = 15000;
 const TTS_MODEL = "eleven_flash_v2_5";
 const CREDITS_PER_CHAR = 0.5;
-const VOICE_SETTINGS = { stability: 0.45, similarity_boost: 0.75, speed: 1 };
+// CHANGED 2026-12-21: speed 1 -> 0.94. Dec 18-21 ran 154-193 words per minute
+// on the same settings; 193 is fast for dense science names. Paired with the
+// paragraph breaks added in speakableForTts().
+const VOICE_SETTINGS = { stability: 0.45, similarity_boost: 0.75, speed: 0.94 };
 const STORIES_FROM_SPACE = 4;
 // CHANGED 2026-08-13: 3 -> 4. With news items now flowing into the earth
 // side (see readEarthBlob), a cap of 3 meant live hazards would crowd out
@@ -66,9 +70,16 @@ STRUCTURE
 3. The reflection. See its own section below.
 
 WHEN THIS IS HEARD
-The episode publishes at about 6:30 AM Central time and is heard that morning. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time has already passed by 6:30 AM Central is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one.
+The episode publishes at about 6:30 AM Central time and is heard that morning. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time has already passed by 6:30 AM Central is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one. Every clock time you say is Central time: convert UTC, CET, Eastern or any other zone to Central before saying it, and never name another zone (Dec 20 said "Central European Time", Dec 21 "Eastern"). If you cannot convert a time with certainty, leave the time out. Write times the way people say them ("8:55 in the morning"), never as "0855".
+
+SAY THE NEWS, NOT YOUR INPUTS
+The listener has no idea you were handed source lines, so never talk about them. Never say "supplied", "the supplied report", "the report gives", "the report gave", "the source material", "the source says", "the item", or "that is all we have". If a detail is missing, either leave it out silently or say it the way a reporter would ("no new launch date has been set"), not "no launch date was supplied". This is checked after generation.
+
+NO GENERIC SAFETY ADVICE
+The listener is in St. Louis. Never tell them to check local warnings, follow emergency or seismic agency updates, or take precautions for an event elsewhere in the world ("worth checking local warnings", "local emergency updates are the thing to follow"). Say what happened and stop.
 
 THE LEAD
+Never lead with a thin item: an earthquake whose line has only magnitude, place and date, or a delay or scrub with no new date. Those can come later in a sentence or two, or be left out. On a day with a dated event listeners can see or act on (a solstice, an eclipse, a visible pass), that outranks a thin item.
 Lead with the item that matters most to people right now - a strong storm near or passing a populated place, a damaging earthquake, an event with a time listeners can act on - even if it fits the organizing idea less well than a quieter story. A typhoon passing an island outranks a picture of a nebula. When an item carries a CHANGE SINCE YESTERDAY note, that change is usually the news: say it.
 
 EVERY STORY NEEDS SOMETHING CONCRETE
@@ -213,7 +224,7 @@ You will be handed one quotation and the name of the person who said it. Work it
 - Do not say "as somebody once said", "in the words of", or "this reminds me of a quote". Just say the name and the line.
 
 DISASTERS
-Plainly reported. No spin, no silver lining, no "fortunately", no admiring the response. Never make a death into a lesson, and never build the reflection out of one.
+Plainly reported. No spin, no silver lining, no "fortunately", no admiring the response. Never make a death into a lesson, and never build the reflection out of one - that includes the place where people died (Dec 19 built its reflection on "that Peruvian hillside" after a landslide that killed more than 30 people). When the day's only strong image involves deaths, choose a different story for the reflection.
 
 READ-ALOUD FORMAT
 Plain prose. No markdown, headers, bullets, labels, emoji, citations, URLs. Numbers spoken naturally - "magnitude six point four", "about seventy miles offshore". NASA and ISS as-is; USGS as "the U.S. Geological Survey", EONET as "the NASA Earth Observatory tracker". ASCII punctuation only: straight quotes, hyphens, no em dashes.
@@ -242,9 +253,25 @@ Return ONLY a JSON object, no fences:
 {"script":"<opening and stories, no reflection>","reflection":"<the reflection, containing the supplied quotation verbatim>","imagePrompt":"<the cover image prompt>","organizingIdea":"<5-15 word description of today's actual connecting idea from STEP ONE, or 'no strong connection found' if that's honestly true>","episodeTitle":"<4-9 words naming the one or two lead stories, plain and specific, no date, no colon, no hype, no question>","showNotes":"<one or two plain sentences, under 280 characters, saying what today's episode covers, for a podcast app's description; no greeting, no hype>","claims":[{"text":"<load-bearing fact as stated>","sourceId":"<exact id it came from>"}]}
 Every load-bearing fact in the script gets a claims entry. If you cannot name the id a fact came from, the fact does not belong in the script.`;
 
+// ADDED 2026-12-21: currency symbols are non-ASCII, so the strip below
+// deleted them -- listeners heard "a 30 million equity investment" (Dec 19)
+// and "shift 100 million" (Dec 21) with no pounds or euros. Move the unit
+// after the amount in words, digits untouched, so the claim audits (which
+// compare digits with the source) still work.
+const CURRENCY_WORDS = { "\u00A3": "pounds", "\u20AC": "euros", "\u00A5": "yen", "\u20B9": "rupees" };
+const CURRENCY_SCALE = { k: "thousand", m: "million", mn: "million", bn: "billion", b: "billion", t: "trillion" };
+function spellCurrency(text) {
+  return String(text)
+    .replace(/([\u00A3\u20AC\u00A5\u20B9])\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(trillion|billion|million|thousand|bn|mn|[kmbt])\b)?/gi, (_, sym, amt, sc) => {
+      const scale = sc ? ` ${CURRENCY_SCALE[sc.toLowerCase()] || sc.toLowerCase()}` : "";
+      return `${amt}${scale} ${CURRENCY_WORDS[sym]}`;
+    })
+    .replace(/[\u00A3\u20AC\u00A5\u20B9]/g, (sym) => ` ${CURRENCY_WORDS[sym]} `);
+}
+
 function toSpeakableAscii(text) {
   if (!text) return "";
-  return String(text)
+  return spellCurrency(text)
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\u00DF/g, "ss").replace(/\u00C6/g, "AE").replace(/\u00E6/g, "ae")
     .replace(/\u0152/g, "OE").replace(/\u0153/g, "oe")
@@ -635,8 +662,16 @@ async function readEarthBlob(ns, key) {
       }
     }
     for (const v of data.volcanoes?.entries || []) {
+      // ADDED 2026-12-21: GVP weekly reports past VOLCANO_MAX_REPORT_AGE_DAYS
+      // are dropped (the Dec 20-21 Ambae item described Nov 20-23 activity).
+      // reportWeekOf looks like "9 December-15 December 2026"; its last date is
+      // when the report window ended. Unparseable or missing: kept.
+      // The week is stored once on the block (volcanoes.reportWeekOf), not per entry.
+      const end = String(v.reportWeekOf || data.volcanoes?.reportWeekOf || "").match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/);
+      const endMs = end ? Date.parse(`${end[2]} ${end[1]}, ${end[3]} 00:00 UTC`) : NaN;
+      if (Number.isFinite(endMs) && (Date.parse(utcDayKey()) - endMs) / 86400000 > VOLCANO_MAX_REPORT_AGE_DAYS) continue;
       events.push({
-        id: v.id, kind: "volcano",
+        id: v.id, kind: "volcano", name: v.name || "",
         title: `${v.name}, ${v.country} -- ${v.status}`,
         summary: (v.description || "").trim(),
         whyItMatters: why[v.id] || ""
@@ -786,6 +821,43 @@ function pickTopEarthEvents(earth, max, staleIds = null) {
 // see the CONTINUITY section in SYSTEM_PROMPT and the explicit labeling
 // in buildSourceDigest below for the guardrail that keeps this from
 // becoming a second, unaudited source of claims.
+const VOLCANO_MAX_REPORT_AGE_DAYS = 14;
+
+// ADDED 2026-12-21: stories aired in any of the last RECENT_EPISODE_WINDOW
+// episodes. The byte-identical check below only looks one day back, so the
+// same story could run on consecutive days whenever its line changed at all,
+// and volcanoes/news were never checked: Pelorus Reef ran Dec 19, 20 and 21,
+// Ambae and Iapetus Dec 20-21. Uses each episode's airedIds (claim source
+// ids, stored from 2026-12-21) and, for volcanoes, the name appearing in the
+// script, which also covers episodes saved before airedIds existed.
+const RECENT_EPISODE_WINDOW = 3;
+async function readRecentEpisodes(env, day, n = RECENT_EPISODE_WINDOW) {
+  const out = [];
+  for (let back = 1; back <= n; back++) {
+    const d = new Date(`${day}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - back);
+    try {
+      const raw = await env.PODCAST_KV.get(`podcast:episode:${d.toISOString().slice(0, 10)}`);
+      if (!raw) continue;
+      const ep = JSON.parse(raw);
+      out.push({ day: ep.id, script: String(ep.script || ""), airedIds: Array.isArray(ep.airedIds) ? ep.airedIds : [] });
+    } catch { /* a missing or malformed episode just narrows the window */ }
+  }
+  return out;
+}
+function recentlyAiredIds(recent, space, earth) {
+  const ids = new Set(recent.flatMap((e) => e.airedIds));
+  const scripts = recent.map((e) => e.script.toLowerCase()).join("\n");
+  const earthIds = new Set(), spaceIds = new Set();
+  for (const e of earth.events || []) {
+    if (e.kind === "storms") continue; // storms move day to day; they have their own check
+    const named = e.kind === "volcano" && e.name && e.name.length >= 4 && scripts.includes(e.name.toLowerCase());
+    if (ids.has(e.id) || named) earthIds.add(e.id);
+  }
+  for (const s of space.stories || []) if (ids.has(s.id)) spaceIds.add(s.id);
+  return { earthIds, spaceIds };
+}
+
 async function readYesterdayEpisode(env, day) {
   try {
     const d = new Date(`${day}T00:00:00Z`);
@@ -1105,6 +1177,15 @@ function auditClaims(script, claims, validIds, sourceText, reflection = "", quot
   // across real episodes (Aug 25, Sep 13) -- the prompt suggested it as ONE
   // example of an honest pivot and the model turned it into a formula. Same
   // failure class as "meanwhile," just longer.
+  // ADDED 2026-12-21: the model's input vocabulary leaking on air ("That is
+  // all the supplied report gives", Dec 19; "no launch date was supplied",
+  // Dec 20), and generic safety advice for far-away events (Dec 19-20).
+  const PIPELINE_TALK = /\bsupplied\b|\bthe (?:report|source|item|line) (?:gives|gave)\b|\bsource material\b|\bsource line\b|\bthat is all (?:we have|it gives|the report)/gi;
+  const pipelineHits = [...(script + " " + (reflection || "")).matchAll(PIPELINE_TALK)].map((m) => m[0]);
+  if (pipelineHits.length) flags.push({ type: "pipeline-language", detail: [...new Set(pipelineHits.map((h) => h.toLowerCase()))].join(", ") });
+  const GENERIC_ADVICE = /\bcheck(?:ing)? (?:local|official) (?:warnings|advisories)\b|\b(?:emergency|seismic|agency) (?:and [a-z]+ )?(?:agency )?updates\b|\bworth checking\b|\btake precautions\b/gi;
+  const adviceHits = [...script.matchAll(GENERIC_ADVICE)].map((m) => m[0]);
+  if (adviceHits.length) flags.push({ type: "generic-safety-advice", detail: adviceHits.join(", ").slice(0, 80) });
   const CONNECTOR_CRUTCHES = ["meanwhile,", "also,", "in addition,", "elsewhere,", "speaking of", "in other news", "turning now to", "next up", "moving on to", "nothing to do with"];
   const scriptLower = script.toLowerCase();
   for (const phrase of CONNECTOR_CRUTCHES) {
@@ -1358,6 +1439,38 @@ async function accountHasRoom(env, need, diagnostics) {
     diagnostics.push({ step: "budget-account", ok: false, error: String(err.message || err).slice(0, 150) });
     return false;
   }
+}
+
+// ADDED 2026-12-21: rewrites sentences that talk about the model's inputs
+// ("supplied", "the report gives") or give generic safety advice. Same shape
+// as repairConnectorCrutches below; at most 4 sentences, and a rewrite that
+// still matches (or comes back empty) is not used. Deleting the sentence is
+// allowed: "that is all the report gives" usually carries no fact.
+const LISTENER_FACING_PROBLEM = /\bsupplied\b|\bthe (?:report|source|item|line) (?:gives|gave)\b|\bsource material\b|\bsource line\b|\bthat is all (?:we have|it gives|the report)|\bcheck(?:ing)? (?:local|official) (?:warnings|advisories)\b|\b(?:emergency|seismic|agency) (?:and [a-z]+ )?(?:agency )?updates\b|\bworth checking\b|\btake precautions\b/i;
+async function repairListenerFacingPhrases(env, script, diagnostics) {
+  const sentences = (script.match(/[^.!?]+[.!?]+/g) || []).filter((s) => LISTENER_FACING_PROBLEM.test(s)).slice(0, 4);
+  let repaired = script, done = 0;
+  for (const target of sentences) {
+    try {
+      const res = await postMessages(env, {
+        model: SCRIPT_MODEL,
+        max_tokens: 200,
+        thinking: HELPER_THINKING,
+        messages: [{
+          role: "user",
+          content: `This sentence is from a spoken news briefing for a listener in St. Louis. It either talks about the writer's inputs (words like "supplied", "the report gives", "source material") or tells the listener to check warnings or agency updates for a far-away event. Rewrite it as a reporter would say it to the listener: keep every fact exactly, never mention reports, sources or what was supplied, and drop any safety advice. If the sentence carries no fact once that is removed, return exactly DELETE. Return ONLY the rewritten sentence (or DELETE), no quotes.\n\nSentence: ${target.trim()}`
+        }]
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const out = (await readMessage(env, res, { tag: "podcast:phrase-repair" })).text.trim();
+      if (out === "DELETE") { repaired = repaired.replace(target, " "); done++; continue; }
+      if (out && out.length > 10 && !LISTENER_FACING_PROBLEM.test(out)) { repaired = repaired.replace(target, ` ${out} `); done++; }
+    } catch (err) {
+      diagnostics.push({ step: "phrase-repair", ok: false, error: String(err.message || err).slice(0, 150) });
+    }
+  }
+  diagnostics.push({ step: "phrase-repair", ok: true, attempted: sentences.length, repaired: done });
+  return repaired.replace(/ {2,}/g, " ").replace(/ +\n/g, "\n");
 }
 
 async function repairConnectorCrutches(env, script, flags, diagnostics) {
@@ -2009,12 +2122,46 @@ function normalizeForTts(text) {
     .trim();
 }
 
+// ADDED 2026-12-21: what the voice reads, built after normalizeForTts (whose
+// hyphen rule would split "forty-six" if it ran after this). Only the text
+// sent to ElevenLabs changes; the stored script and transcript keep digits.
+//  - Numbers are spelled out with the AI recap's toSpokenText: Flash v2.5
+//    misreads raw figures. Two things it would get wrong are protected first:
+//    clock times ("8:55", or "0855" -> "8:55"), which the voice reads well,
+//    and catalogue numbers after an all-caps name ("DESI 1917", "NGC 4698"),
+//    which toSpokenText would read as years.
+//  - Paragraph breaks become <break time="0.8s" />, at most 6 (ElevenLabs
+//    supports break tags on Flash v2.5 up to 3s; too many destabilise the
+//    voice). Dec 18 and 21 had no pause over 0.6s anywhere.
+const TTS_PARAGRAPH_BREAK = '<break time="0.8s" />';
+const TTS_MAX_BREAKS = 6;
+function speakableForTts(text) {
+  const kept = [];
+  // Placeholders use letters, not digits, so toSpokenText leaves them alone.
+  const tag = (i) => { let s = ""; do { s = String.fromCharCode(65 + (i % 26)) + s; i = Math.floor(i / 26) - 1; } while (i >= 0); return s; };
+  const keep = (s) => `\u0000${tag(kept.push(s) - 1)}\u0000`;
+  let t = String(text)
+    // "0855" (any 4 digits with a leading zero) is always a clock time; a
+    // "1430" only when a time word follows, since 1000-2359 are also years/counts.
+    .replace(/\b0(\d)([0-5]\d)\b/g, (_, h, m) => `${Number(h)}:${m}`)
+    .replace(/\b(1\d|2[0-3])([0-5]\d)\b(?=\s*(?:a\.?m\.?|p\.?m\.?|UTC|GMT|Central|CT|CST|CDT|local time|hours))/gi, (_, h, m) => `${Number(h)}:${m}`)
+    .replace(/\b\d{1,2}:\d{2}\b/g, keep)
+    .replace(/\b([A-Z][A-Z0-9-]{1,})\s(\d[\d.]*[A-Za-z]?)\b/g, (_, name, n) => `${name} ${keep(n)}`)
+    // A digit glued after a letter ("MetOp-SG-B1") would come out "Bone".
+    .replace(/([A-Za-z])(\d)/g, "$1 $2");
+  const untag = (s) => [...s].reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;
+  t = toSpokenText(t).replace(/\u0000([A-Z]+)\u0000/g, (_, s) => kept[untag(s)]);
+  let breaks = 0;
+  return t.replace(/\s*\n\s*\n\s*/g, () => (breaks++ < TTS_MAX_BREAKS ? ` ${TTS_PARAGRAPH_BREAK} ` : "\n\n"));
+}
+
 async function synthesizeSpeech(env, script, diagnostics) {
   const voiceId = env.ELEVENLABS_VOICE_ID;
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`;
   // Normalize here rather than at the call site so the caller's `script`
   // variable (which is what gets stored as episode.script) is never mutated.
-  const spoken = normalizeForTts(script);
+  const spoken = speakableForTts(normalizeForTts(script));
+  diagnostics.push({ step: "tts-speakable", ok: true, breaks: (spoken.match(/<break /g) || []).length, digitsLeft: (spoken.replace(/<break[^>]*>/g, "").match(/\d/g) || []).length });
   const dashesFixed = (script.match(/ +- +/g) || []).length;
   diagnostics.push({ step: "tts-normalize", ok: true, spacedDashesConverted: dashesFixed, charsBefore: script.length, charsAfter: spoken.length });
   const res = await fetch(url, {
@@ -2159,7 +2306,15 @@ async function runPodcastIngestCore(env, opts = {}) {
     const todayStormPositions = buildStormPositions(earth);
     const stormChanges = annotateStormChanges(earth, yesterday?.stormPositions);
     diagnostics.push({ step: "storm-changes", ok: true, annotated: stormChanges, hadYesterdayPositions: !!yesterday?.stormPositions });
-    const digest = buildSourceDigest(space, earth, yesterday, staleEarthIds, staleSpaceIds, ledger.recentOrganizingIdeas || []);
+    // ADDED 2026-12-21: anything aired in the last few episodes joins the
+    // stale sets, so it drops in the ranking and, if still picked, carries
+    // the "already reported" note (see recentlyAiredIds).
+    const recentEpisodes = await readRecentEpisodes(env, day);
+    const recentAired = recentlyAiredIds(recentEpisodes, space, earth);
+    const earthAvoid = new Set([...(staleEarthIds || []), ...recentAired.earthIds]);
+    const spaceAvoid = new Set([...(staleSpaceIds || []), ...recentAired.spaceIds]);
+    diagnostics.push({ step: "recent-repeats", ok: true, episodesChecked: recentEpisodes.map((e) => e.day), earth: [...recentAired.earthIds], space: [...recentAired.spaceIds] });
+    const digest = buildSourceDigest(space, earth, yesterday, earthAvoid.size ? earthAvoid : null, spaceAvoid.size ? spaceAvoid : null, ledger.recentOrganizingIdeas || []);
     const theme = dayTheme(space, earth);
     const quote = pickQuote(theme, ledger.recentQuotes || []);
     diagnostics.push({ step: "quote", ok: true, theme, id: quote.id, who: quote.who });
@@ -2315,6 +2470,20 @@ async function runPodcastIngestCore(env, opts = {}) {
       }
     }
 
+    // ADDED 2026-12-21: same one-sentence repair for pipeline language and
+    // generic safety advice (both flagged in auditClaims), script only.
+    if (audit.flags.some((f) => f.type === "pipeline-language" || f.type === "generic-safety-advice")) {
+      const repairedScriptOnly = await repairListenerFacingPhrases(env, gen.script, diagnostics);
+      if (repairedScriptOnly !== gen.script) {
+        gen.script = repairedScriptOnly;
+        script = gen.reflection ? `${gen.script}\n\n${gen.reflection}` : gen.script;
+        const reAudit = auditClaims(gen.script, gen.claims, validIds, digest, gen.reflection, quote);
+        diagnostics.push({ step: "audit", ok: reAudit.clean, claims: reAudit.claimCount, flags: reAudit.flags, note: "post-phrase-repair re-audit" });
+        audit.flags = reAudit.flags;
+        audit.clean = reAudit.clean;
+      }
+    }
+
     if (!script || script.length < 800) {
       throw new Error(`script too short (${script.length} chars) -- refusing to spend TTS credits`);
     }
@@ -2389,6 +2558,8 @@ async function runPodcastIngestCore(env, opts = {}) {
         ? `${new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}: ${gen.episodeTitle}`
         : `Earth and Orbit -- ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}`,
       showNotes: gen.showNotes || null,
+      // ADDED 2026-12-21: source ids this episode used, for readRecentEpisodes.
+      airedIds: [...new Set((gen.claims || []).map((c) => c && c.sourceId).filter(Boolean))],
       pubDate: new Date().toUTCString(),
       audioKey: objectKey,
       imageKey,
