@@ -66,7 +66,8 @@ const FIRST_PARTY_SOURCES = new Set(AI_FEEDS.filter((f) => f.firstParty).map((f)
 
 const TTS_MODEL = 'eleven_flash_v2_5';
 const CREDITS_PER_CHAR = 0.5;
-const VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.8, speed: 1 };
+// speed 1 -> 0.93 on 2026-12-29: episodes ran 164-193 wpm, too fast for names and numbers.
+const VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.8, speed: 0.93 };
 const TARGET_WORDS = 600; // was 720 until 2026-10-16; ident + closeout included
 const MIN_WORDS = 600;
 const SHORT_FLOOR = 420; // lint only flags below this; see lintScript() note
@@ -98,7 +99,7 @@ const CLOSEOUTS = [
 ];
 
 // ── the prompt ─────────────────────────────────────────────────────────────
-const SYSTEM_PROMPT = `You write "${SHOW.title}", a five-minute AI news recap that comes out every Monday, Wednesday and Friday. It is read aloud in ${SHOW.host}'s own cloned voice. Paul works in IT at a large government contractor, uses these tools, and reads AI news obsessively so his listeners don't have to. Listeners are smart and busy: they use AI at work or follow it closely, and they subscribed because they want the few things that actually mattered since the last episode, from a person with a point of view, without the hype.
+const SYSTEM_PROMPT = `You write "${SHOW.title}", a three-to-four-minute AI news recap that comes out every Monday, Wednesday and Friday. It is read aloud in ${SHOW.host}'s own cloned voice. Paul works in IT at a large government contractor, uses these tools, and reads AI news obsessively so his listeners don't have to. Listeners are smart and busy: they use AI at work or follow it closely, and they subscribed because they want the few things that actually mattered since the last episode, from a person with a point of view, without the hype.
 
 You are given several days of the AI Daily edition from ai.stluker.com (each with a date, lede, and stories with category, importance, summary, a "why it matters" note, and the outlets that covered it), plus the script of the previous episode.
 
@@ -110,17 +111,17 @@ The ident ("I'm Paul Luker, and this is ${SHOW.title} for <date>.") and the clos
 
 2. body (about 420-480 words). The heart of it.
    STEP ONE, before writing: find the organizing idea. Across these days, what is the actual story of the stretch? A shift, a tension, a pattern, a contradiction ("everyone shipped agents; nobody shipped a way to check their work"). Choose stories by that idea, not by importance score alone. If nothing honestly connects, don't force it: say so in organizingIdea and let the episode be a cleaner list.
-   THE LEAD (about 40% of the body): the one story that matters most, done properly. What happened. What the easy read is. What it actually changes, and what it does not tell us yet. What Paul thinks. Reason out loud.
+   THE LEAD (about 40% of the body): the one story that matters most, done properly. What happened. What it actually changes, and what it does not tell us yet. What Paul thinks. Reason out loud.
    TWO OR THREE MORE STORIES: real treatment, but uneven. One gets four sentences, another gets two. Vary the shape so it never sounds like a list being read.
    QUICK HITS: three to five smaller items, one or two sentences each, faster rhythm. Introduce the run with a plain half-sentence once ("A few quicker ones."), then go.
    Order by what connects, not by date or category. Mention the day when it helps the listener place it ("On Tuesday, ...").
 
-3. watch (30-60 words). Its subject must not also appear in the quick hits; if you want to watch a quick-hit story, drop it from the quick hits. One specific thing to watch before the next episode, grounded in something in the material (a launch said to be coming, a vote, a rollout, an open question a story left hanging). Say why it matters in one line. No predictions beyond what the material says.
+3. watch (30-60 words). Its subject must not also appear in the quick hits; if you want to watch a quick-hit story, drop it from the quick hits. If the listener hasn't heard about it yet in this episode, introduce it first: one plain sentence on what it is and who is behind it, before what to watch for. Never open with "the proposed bill" as if it had come up already. One specific thing to watch before the next episode, grounded in something in the material (a launch said to be coming, a vote, a rollout, an open question a story left hanging). Say why it matters in one line. No predictions beyond what the material says.
 
 VOICE
 Blend three sensibilities, braided, not imitated:
 - The sharp explainer who understands the tech better than the people hyping it and will say plainly when a headline is bigger than the thing.
-- The analyst who models thinking rather than concluding: here's what happened, here's why the obvious read is tempting, here's what I actually think. Comfortable saying "I'm not sure yet" when that's honest.
+- The analyst who models thinking rather than concluding: here's what happened, here's what a quick reading misses, here's what I actually think. Find a fresh way in each time; a stock phrase like "the easy read is" is banned. Comfortable saying "I'm not sure yet" when that's honest.
 - The narrator who lands on the concrete, specific detail and never moralizes. Says the vivid true thing instead of the smooth generic one. Trusts facts to carry their own weight.
 First person, contractions always, short sentences next to longer ones. Talking to listeners, not at them: "you" is fine sparingly; "folks", "guys", and "here's what you need to know" are not.
 
@@ -140,6 +141,7 @@ THE FACT RULES (these are checked by code after you write)
 - Hedges are facts: "about", "nearly", "up to", "may", "plans to", "reportedly" stay in. "May" never becomes "will"; a test is not a launch; a preview is not general availability. Don't upgrade the stage.
 - Spelled-out quantities and time spans are numbers too: "two years", "a decade", "dozens of", "more than a year" must be in the material or not said.
 - No invented specifics without numbers either: no mechanism the material doesn't give ("a copy paste mistake" when it only says "improperly redacted"), no claims of absence you can't know ("nobody has explained why", "no one noticed"), and no illustrative scenario that implies a fact ("you generate boots, you get a boots ad" implies ads match the image; the material doesn't say that). Your takes are opinions about given facts, never new facts.
+- Never mention your inputs. The listener can't see "the summary", "the material", "the edition" or anything "supplied". If a detail is missing and it matters, say it the way a person would ("no word yet on which models", "the report doesn't say why"); otherwise leave it out.
 - Hacker News points and comment counts are not news. Don't say them.
 - Who did it stays exactly as vague as the material. "One AI bot cheated" never becomes "one of" two named products; "researchers" never becomes a named lab; "a company" never becomes a guessed company. Takes must not invent a premise either ("the rules said win at any cost" when the material says nothing about the rules).
 - No invented quotes. Never present anyone's words in quotation marks unless the material quotes them.
@@ -183,7 +185,8 @@ export function toSpeakable(text) {
   return String(text)
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, ', ')
+    .replace(/(\d%?)\s?[\u2013\u2014]\s?(?=[$]?\d)/g, '$1-') // number ranges keep a hyphen
+    .replace(/[\u2013\u2014]/g, ', ')
     .replace(/…/g, '...')
     .replace(/ +-{1,3} +/g, ', ')
     .replace(/[^\x20-\x7E\n]/g, '')
@@ -235,15 +238,30 @@ function yearWords(y) {
   return `${intWords(Math.floor(y / 100))} ${y % 100 === 0 ? 'hundred' : y % 100 < 10 ? `oh ${ONES[y % 100]}` : intWords(y % 100)}`;
 }
 
+// "$6.3 billion hack" is spoken "dollar hack", but "raised $6.3 billion" is
+// "dollars". Singular only for: determiner (+ one word) + amount + a noun.
+const NOT_A_NOUN = /^(?:in|of|it|he|she|we|they|i|you|that|which|who|to|for|from|and|or|but|on|at|by|with|as|is|was|are|were|will|would|could|has|had|have|over|per|into|through|than|so|if|when|while|after|before|about|more|less|each|spent|paid|\w+ed)$/;
+function isAttributive(str, start, end) {
+  const next = (str.slice(end).match(/^ ([a-z]+)/) || [])[1];
+  return !!next && !NOT_A_NOUN.test(next)
+    && /\b(?:a|an|the|its|his|her|their|this|that|another|one)(?: [a-z]+)? $/i.test(str.slice(0, start));
+}
+
 export function toSpokenText(text) {
   const NUM = '(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d+))?';
   const num = (i, d) => numWords(d ? `${i}.${d}` : i);
   return String(text)
     // Month + day -> ordinal ("October 5" -> "October fifth")
     .replace(new RegExp(`\\b(${MONTHS}) (\\d{1,2})(?:st|nd|rd|th)?\\b`, 'g'), (_, m, d) => `${m} ${ordinalWords(Number(d))}`)
+    // Ranges: "$6-9 billion" -> "six to nine billion dollars"; "6-9%" -> "6 to 9%"
+    // (the rules below finish it). Read raw, "6-9%" came out as "six-nine percent".
+    .replace(new RegExp(`([$\u00a3\u20ac])${NUM}-[$\u00a3\u20ac]?${NUM}(?:\\s?(trillion|billion|million|thousand|bn|[kKmMbBT])\\b)?`, 'g'), (_, cur, i, d, i2, d2, sc) =>
+      `${num(i, d)} to ${num(i2, d2)}${sc ? ` ${SUFFIX[sc] || sc}` : ''} ${cur === '$' ? 'dollars' : cur === '\u00a3' ? 'pounds' : 'euros'}`)
+    .replace(/(?<![\w.,-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?=%|x\b|(?![\w-]))/g, '$1 to $2')
     // Currency with optional scale: $40 billion, $1.5B, $200M
-    .replace(new RegExp(`([$£€])${NUM}\\s?(trillion|billion|million|thousand|bn|[kKmMbBT])?\\b`, 'g'), (_, cur, i, d, sc) => {
-      const unit = cur === '$' ? 'dollars' : cur === '£' ? 'pounds' : 'euros';
+    .replace(new RegExp(`([$£€])${NUM}\\s?(trillion|billion|million|thousand|bn|[kKmMbBT])?\\b`, 'g'), (m, cur, i, d, sc, at, str) => {
+      let unit = cur === '$' ? 'dollars' : cur === '£' ? 'pounds' : 'euros';
+      if (isAttributive(str, at, at + m.length)) unit = unit.slice(0, -1);
       const scale = sc ? ` ${SUFFIX[sc] || sc}` : '';
       return `${num(i, d)}${scale} ${unit}`;
     })
@@ -315,6 +333,12 @@ function buildDigest(editions) {
   }).join('\n\n');
 }
 
+// Talk about the model's own inputs, which means nothing to a listener. Aired
+// in 11 of the first 35 episodes ("The summary doesn't say which models...").
+const INPUT_TALK = /\b(?:the|these|this) (?:(?:available|supplied|provided|linked|source) )?(?:summary|summaries|materials?|source text)\b|\bsupplied\b/gi;
+// Aired in 33 of the first 35 episodes; an earlier prompt suggested it.
+const STOCK_READ = /\b(?:easy|obvious|tempting|lazy) read\b/gi;
+
 // ── lint: what code can check after generation ─────────────────────────────
 const BANNED = [
   'meanwhile', 'in other news', 'speaking of', "let's dive in", 'dive into', 'buckle up', 'game-changer',
@@ -350,6 +374,11 @@ export function lintScript(parts, sourceText, outlets) {
   // 2. Banned phrases.
   const hits = BANNED.filter((p) => new RegExp(`(^|[^a-z])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(lower));
   if (hits.length) issues.push(`Banned phrases used: ${hits.map((h) => `"${h}"`).join(', ')}. Rewrite those sentences without them.`);
+
+  // 2b. Talk about the inputs, and the "easy read" tic.
+  const inputTalk = [...new Set((writer.match(INPUT_TALK) || []).map((s) => s.toLowerCase()))];
+  if (inputTalk.length) issues.push(`Mentions your own inputs: ${inputTalk.map((h) => `"${h}"`).join(', ')}. Listeners can't see them. Say it as a person would ("no word yet on...", "the report doesn't say...") or cut the sentence.`);
+  if (writer.match(STOCK_READ)) issues.push('Uses the stock phrase "the easy read" (or a variant). Make the same point without it.');
 
   // 3. Outlet attribution cap and no repeats.
   const named = outlets.map((o) => ({ o, n: (writer.match(new RegExp(`\\b${o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g')) || []).length })).filter((x) => x.n);

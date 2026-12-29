@@ -212,6 +212,7 @@ Skip: listicles, how-to tutorials, opinion pieces with no news, minor feature tw
 
 Hard rules:
 - Use ONLY facts present in the candidate titles and summaries. Never add a number, name, date, benchmark, price, or claim that is not in them. If a summary is thin, write a shorter, vaguer summary rather than filling gaps from memory.
+- Readers can't see the candidate list. Never write about it: no "the available summary gives no further detail", "the summary doesn't say", "the linked story". Just report what is known and stop. If a gap matters, say it plainly ("It isn't clear yet which models would be covered").
 - Every story must cite at least one candidate id from the list in "sources". Do not invent ids.
 - The headline must not claim more than the summary supports. Keep the stage exact: "will test" is not "rolls out", "plans to" is not "launches", a preview is not general availability.
 - Hacker News points and comment counts are a ranking signal for you, not news. Never put them in a headline, summary, or why-it-matters line. Report what the linked story says.
@@ -257,6 +258,16 @@ export async function callClaude(env, { system, user, maxTokens = MAX_TOKENS, ta
   return { text, usage: data.usage || null, stopReason: data.stop_reason };
 }
 
+// Backstop for the prompt rule: drop sentences that talk about the model's own
+// inputs ("The available summary gives no further detail."). Six ran on the
+// site on Dec 27-28, and the podcast picked them up. Never empties a field.
+const INPUT_TALK = /\b(?:the|these|this) (?:(?:available|supplied|provided|linked|source|candidate) )?(?:summary|summaries)\b/i;
+export function dropInputTalk(text) {
+  const s = String(text || '');
+  if (!INPUT_TALK.test(s)) return s;
+  return s.split(/(?<=[.!?])\s+/).filter((x) => !INPUT_TALK.test(x)).join(' ').trim() || s;
+}
+
 function auditEdition(raw, candidates) {
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const dropped = [];
@@ -274,15 +285,15 @@ function auditEdition(raw, candidates) {
     });
     stories.push({
       headline: String(s.headline).slice(0, 140),
-      summary: String(s.summary),
-      why: s.why ? String(s.why) : '',
+      summary: dropInputTalk(s.summary),
+      why: dropInputTalk(s.why),
       category: CATEGORIES.includes(s.category) ? s.category : 'Products',
       importance: Math.min(5, Math.max(1, Number(s.importance) || 3)),
       links,
     });
     if (stories.length >= MAX_STORIES) break;
   }
-  return { lede: String(raw.lede || '').trim(), stories, dropped };
+  return { lede: dropInputTalk(raw.lede).trim(), stories, dropped };
 }
 
 // ── entry point ────────────────────────────────────────────────────────────
