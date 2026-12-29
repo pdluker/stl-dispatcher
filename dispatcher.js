@@ -565,7 +565,21 @@ async function runPodcastOnly(env, { force = false } = {}) {
     if (!env.PODCAST_KV) throw new Error('PODCAST_KV not bound');
     if (!env.POD_BUCKET) throw new Error('POD_BUCKET not bound');
 
-    const result = await runPodcastIngest(env, { force });
+    let result = await runPodcastIngest(env, { force });
+    // ADDED 2026-11-19: one retry, 90 s later, when a run fails outright (no episode on
+    // Oct 27, Nov 3 or Nov 5). Skips (credit cap, thin sources) are not retried, and an
+    // episode already written makes the retry a no-op ("already-generated"). The first
+    // attempt's run log is kept under podcast:run:<day>:attempt1 for diagnosis.
+    if (!result.ok && !result.skipped) {
+      console.error('[stl-dispatcher] podcast run failed, retrying once in 90 s:', result.error);
+      try {
+        await env.PODCAST_KV.put(`podcast:run:${result.day}:attempt1`, JSON.stringify({ ...result, savedAt: new Date().toISOString() }), { expirationTtl: 30 * 86400 });
+      } catch { /* non-fatal */ }
+      const firstError = result.error || 'unknown';
+      await new Promise((r) => setTimeout(r, 90000));
+      result = await runPodcastIngest(env, { force });
+      result.retriedAfter = firstError;
+    }
     if (result.ok) {
       await recordHeartbeat(env.STATUS_KV, 'stl-dispatcher:podcast-ingest', {
         day: result.day,

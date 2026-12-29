@@ -70,7 +70,7 @@ STRUCTURE
 3. The reflection. See its own section below.
 
 WHEN THIS IS HEARD
-The episode publishes at about 6:30 AM Central time and is heard that morning. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time has already passed by 6:30 AM Central is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one. Every clock time you say is Central time: convert UTC, CET, Eastern or any other zone to Central before saying it, and never name another zone (Dec 20 said "Central European Time", Dec 21 "Eastern"). If you cannot convert a time with certainty, leave the time out. Write times the way people say them ("8:55 in the morning"), never as "0855".
+The episode publishes early in the morning, Central time: the exact time is the PUBLISH TIME line at the top of the source material. Listeners hear it then or later that day. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time is earlier than the PUBLISH TIME is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one. Every clock time you say is Central time: convert UTC, CET, Eastern or any other zone to Central before saying it, and never name another zone (Dec 20 said "Central European Time", Dec 21 "Eastern"). If you cannot convert a time with certainty, leave the time out. Write times the way people say them ("8:55 in the morning"), never as "0855".
 
 SAY THE NEWS, NOT YOUR INPUTS
 The listener has no idea you were handed source lines, so never talk about them. Never say "supplied", "the supplied report", "the report gives", "the report gave", "the source material", "the source says", "the item", or "that is all we have". If a detail is missing, either leave it out silently or say it the way a reporter would ("no new launch date has been set"), not "no launch date was supplied". This is checked after generation.
@@ -108,7 +108,7 @@ STEP THREE - let the organizing idea show up early, not just in the reflection. 
 
 Order the stories by what they share, not by which pipeline they came from. A segue is not a sentence that mentions both stories. It's a sentence where the second story is already implied by how you ended the first one. If you have to write "meanwhile," "also," "in addition," "elsewhere," or "speaking of," stop - that word is doing the work your sentence structure should be doing. Delete the connector and rewrite the boundary between the two stories so it doesn't need one. This is checked after generation - a script full of these connector words reads as a failure of this instruction, not a stylistic choice.
 
-The same failure has a second disguise: "not X, but Y," "that's different because...," "it's the opposite of...," "across a much different scale..." do the identical signposting job as "meanwhile" while dodging the word list above. One genuine contrast, stated once, earns its place. A contrast sentence at every transition is the tell, regardless of which words it uses. This is checked after generation.
+The same failure has a second disguise: "not X, but Y," "that's different because...," "it's the opposite of...," "across a much different scale..." do the identical signposting job as "meanwhile" while dodging the word list above. One genuine contrast, stated once, earns its place. A contrast sentence at every transition is the tell, regardless of which words it uses. This is checked after generation. The "From X to Y." bridge ("From things that break apart to a mission about cleaning up after them.") is the same move in a third disguise: it announces a transition instead of making one. Never use it; it is removed after generation.
 
 CROSSING BETWEEN EARTH AND SPACE
 The moment you move from an earth story to a space story, or back again, is a harder version of the segue problem above, and it fails differently. Two earth stories, or two space stories, usually share something on the surface - a mechanism, a place, a scale - so the segue above is enough. Earth and space material often doesn't share anything obvious, and the default failure is to finish the last earth thought and then cold-start the space story with its own attribution ("Space.com reported that...") as if it were the opening of a new segment. That seam is audible, and it's the single most common way an otherwise good episode reads as two briefings stapled together instead of one.
@@ -151,7 +151,7 @@ NO FILLER FOR THE THEME. Every sentence has to say something about the story it'
 
 KEEP THE OPENING'S PROMISE. Whatever frame your opening names, the stories that follow have to actually use it. Don't open by promising a three-way split or a claim about "where human spaceflight is" and then drop it after the first story.
 
-LIVE HAZARDS. Never call an active storm, fire, or eruption boring, routine, or "not doing anything interesting" - people are in its path. If strength facts (winds, category) are supplied, use them; a storm described only by position leaves out the thing a listener most needs. Call a storm by the name exactly as supplied in its line: the code relabels storms from their current winds (a "hurricane" at 35 miles per hour is supplied as a tropical depression), so never upgrade one back from memory. When an item is marked "DATA IS FROM YESTERDAY" or "DATA IS N DAYS OLD", say so aloud in plain words ("as of yesterday's last update") - a day-old position for a strong storm is a different fact from a current one. Say it once, in a clause, and move on: the age of a report is a caveat, never a story of its own, and never the subject of the episode title, the organizing idea, or the reflection. Do not speculate about consequences the source doesn't state - alerts, tsunamis, evacuations, crews, damage, disruption - and do not tell listeners to check advisories or take precautions unless the source item says so.
+LIVE HAZARDS. Never call an active storm, fire, or eruption boring, routine, or "not doing anything interesting" - people are in its path. If strength facts (winds, category) are supplied, use them; a storm described only by position leaves out the thing a listener most needs. Call a storm by the name exactly as supplied in its line: the code relabels storms from their current winds (a "hurricane" at 35 miles per hour is supplied as a tropical depression), so never upgrade one back from memory. Give each figure once: if you have said winds went from about 150 to about 115, do not restate the drop as a third number. When a fix's age is supplied, say it once, plainly; do not add that the storm "has likely moved since" - that is a guess, not a fact. When an item is marked "DATA IS FROM YESTERDAY" or "DATA IS N DAYS OLD", say so aloud in plain words ("as of yesterday's last update") - a day-old position for a strong storm is a different fact from a current one. Say it once, in a clause, and move on: the age of a report is a caveat, never a story of its own, and never the subject of the episode title, the organizing idea, or the reflection. Do not speculate about consequences the source doesn't state - alerts, tsunamis, evacuations, crews, damage, disruption - and do not tell listeners to check advisories or take precautions unless the source item says so.
 
 HEDGES ARE FACTS. Qualifiers in the source - nearly, about, roughly, up to, at least, may, appears to, expected to - are part of the fact, not decoration. "Nearly full" stays "nearly full", never "full"; "may" never becomes "will". Dropping a hedge is changing a load-bearing fact. This is checked after generation.
 
@@ -178,7 +178,7 @@ TEXTURE is yours: rhythm, ordering, emphasis, phrasing, segues, and observations
 The test: could a listener act on this, or be wrong about the world because of it? Then it is load-bearing.
 
 SOURCE ATTRIBUTION
-At least once per episode - ideally on the story you open with - name where a story actually came from, using the outlet tag supplied with that item in the source material (format: [outlet=Name]). Say it plainly and naturally: "Last night, Space.com reported that..." or "According to NASA, ...". Never invent an outlet name, and never attribute a story to an outlet whose tag isn't present in the supplied material for that exact story - if a story has no outlet tag, don't attribute it to one.
+At least once per episode - ideally on the story you open with - name where a story actually came from, using the outlet tag supplied with that item in the source material (format: [outlet=Name]). Say it plainly and naturally: "Last night, Space.com reported that..." or "According to NASA, ...". Never invent an outlet name, and never attribute a story to an outlet whose tag isn't present in the supplied material for that exact story - if a story has no outlet tag, don't attribute it to one. "Spaceflight News API" is an aggregator, not an outlet: never name it as a source.
 
 HARD CAP, not a guideline: at most ONE named outlet per episode. A second is the absolute ceiling and should be rare - reach for it only when a second story's grounding genuinely needs it, not by default. Never a third, under any circumstance, and never the same outlet named twice in one episode even if it's the true source for two different stories - if that happens, name it once and let the second story stand without repeating the attribution. This is checked after generation the same way connector-crutch words are: an episode with three or more named outlets, or the same outlet named twice, reads as a citation list, not a briefing, and will get flagged regardless of how naturally each individual mention was written.
 
@@ -218,7 +218,7 @@ THE QUOTE
 You will be handed one quotation and the name of the person who said it. Work it into the reflection.
 
 - Reproduce the quotation EXACTLY as given. Not one word changed, added, dropped, or reordered. Do not modernize it, trim it, or fold it into your own sentence.
-- Attribute it to the name given, and only that name. Never guess at a date, a book, a mission, or a context for it.
+- Attribute it to the name given, and only that name. Never guess at a date, a book, a mission, or a context for it. Do not explain what the person was looking at or talking about when they said it ("He was talking about seeing Earth from above"): that is a guessed context, and it is removed after generation.
 - If the quotation does not fit the day honestly, use it anyway but keep the connection light. A strained link is better than a rewritten quote.
 - It does not have to end the reflection. Landing on it is the obvious move and usually the weakest one; letting it sit in the middle and then saying one more plain thing after it is better.
 - Do not say "as somebody once said", "in the words of", or "this reminds me of a quote". Just say the name and the line.
@@ -385,6 +385,22 @@ const LANDMARKS = [
   { name: "Indonesia", lat: -0.8, lon: 113.9 },
   { name: "Papua New Guinea", lat: -6.3, lon: 143.9 },
   { name: "Fiji", lat: -17.7, lon: 178.1 },
+  // ADDED 2026-11-19: the South Pacific had only Fiji, so every storm out there was
+  // "1300 miles east of Fiji" (01P for weeks in October, Xavier in November).
+  { name: "Samoa", lat: -13.8, lon: -171.8 },
+  { name: "Tonga", lat: -21.1, lon: -175.2 },
+  { name: "the Cook Islands", lat: -21.2, lon: -159.8 },
+  { name: "Tahiti", lat: -17.5, lon: -149.6 },
+  { name: "Tuvalu", lat: -8.5, lon: 179.2 },
+  { name: "Kiribati", lat: 1.4, lon: 173.0 },
+  { name: "Vanuatu", lat: -17.7, lon: 168.3 },
+  { name: "New Caledonia", lat: -22.3, lon: 166.4 },
+  { name: "the Solomon Islands", lat: -9.4, lon: 160.0 },
+  { name: "Saipan", lat: 15.2, lon: 145.7 },
+  { name: "Palau", lat: 7.5, lon: 134.6 },
+  { name: "Mindanao, Philippines", lat: 7.1, lon: 125.6 },
+  { name: "Puerto Vallarta", lat: 20.6, lon: -105.2 },
+  { name: "Mauritius", lat: -20.2, lon: 57.5 },
   { name: "the Marshall Islands", lat: 7.1, lon: 171.2 },
   { name: "Darwin, Australia", lat: -12.5, lon: 130.8 },
   { name: "Brisbane", lat: -27.5, lon: 153.0 },
@@ -468,7 +484,11 @@ function annotateStormChanges(earth, yesterdayPositions) {
     if (!y || typeof e.lat !== "number" || typeof e.lon !== "number") continue;
     const parts = [];
     const moved = haversineMiles(y.lat, y.lon, e.lat, e.lon);
-    if (moved >= 30) parts.push(`moved about ${moved >= 300 ? Math.round(moved / 50) * 50 : Math.round(moved / 10) * 10} miles since yesterday`);
+    // CHANGED 2026-11-19: also hand over the previous position, so the script never takes
+    // it from yesterday's episode (Nov 19 said "yesterday it was about 400 miles out",
+    // a fact that existed only in the Nov 18 script; the CONTINUITY rule forbids that).
+    parts.push(`the previous episode had it ${describeLocationByLandmark(y.lat, y.lon)}`);
+    if (moved >= 30) parts.push(`moved about ${moved >= 300 ? Math.round(moved / 50) * 50 : Math.round(moved / 10) * 10} miles since then`);
     if (typeof y.windMph === "number" && typeof e.windMph === "number" && y.windMph !== e.windMph) {
       parts.push(`winds ${e.windMph > y.windMph ? "up" : "down"} from about ${y.windMph} to about ${e.windMph} miles per hour`);
     }
@@ -522,7 +542,7 @@ async function readSourceBlob(ns, key, label) {
             // through so condense()/the model can cite it. Previously
             // dropped here, meaning attribution was structurally impossible
             // no matter what the prompt said.
-            sourceName: s.sourceName || null
+            sourceName: s.sourceName && !/spaceflight news api/i.test(s.sourceName) ? s.sourceName : null /* CHANGED 2026-11-19 */
           });
         }
       }
@@ -646,9 +666,13 @@ async function readEarthBlob(ns, key) {
               // day-old fix as current. Spell out the age so it's
               // unmissable; the model is told to say it aloud (see LIVE HAZARDS).
               const iso = d.toISOString().slice(0, 10);
-              const days = Math.round((Date.parse(utcDayKey()) - Date.parse(iso)) / 86400000);
+              // CHANGED 2026-11-19: age by hours, not by UTC calendar date. Xavier's 18:00 UTC fix was
+              // 17 hours old at the 11:30 run but was marked "DATA IS FROM YESTERDAY", and the script
+              // then guessed the storm "has likely moved since" (Nov 18 and Nov 19).
+              const hoursOld = (Date.now() - d.getTime()) / 3600000;
+              const days = Math.floor(hoursOld / 24);
+              const age = hoursOld < 24 ? `, about ${Math.max(1, Math.round(hoursOld))} hours before this episode` : days === 1 ? " (DATA IS FROM YESTERDAY - not updated today)" : ` (DATA IS ${days} DAYS OLD - not updated since)`;
               dataAgeDays = Math.max(0, days);
-              const age = days <= 0 ? "" : days === 1 ? " (DATA IS FROM YESTERDAY - not updated today)" : ` (DATA IS ${days} DAYS OLD - not updated since)`;
               facts.push(`as of ${iso}${age}`);
             }
           }
@@ -673,7 +697,7 @@ async function readEarthBlob(ns, key) {
       events.push({
         id: v.id, kind: "volcano", name: v.name || "",
         title: `${v.name}, ${v.country} -- ${v.status}`,
-        summary: (v.description || "").trim(),
+        summary: (data.volcanoes?.reportWeekOf ? `Smithsonian weekly report for ${data.volcanoes.reportWeekOf}: ` : "") + (v.description || "").trim(), // CHANGED 2026-11-19: the week, so a report is never read as today's news
         whyItMatters: why[v.id] || ""
       });
     }
@@ -980,6 +1004,11 @@ function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, 
     if (!line) return null;
     return staleEarthIds?.has(e.id) ? line + STALE_NOTE : line;
   }).filter(Boolean);
+  // ADDED 2026-11-19: the prompt said "publishes at about 6:30 AM Central", true only on
+  // daylight time. The 11:30 UTC run is 5:30 AM CST from November to March.
+  const publishCT = new Date().toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "long", hour: "numeric", minute: "2-digit" });
+  lines.push(`PUBLISH TIME: ${publishCT} Central. Listeners hear this episode at or after that time.`);
+  lines.push("");
   lines.push("TODAY'S SOURCE MATERIAL (order and select freely -- do not group by SOURCE tag; it's provenance, not a section header. The [outlet=...] tag on some items is the real outlet name -- see SOURCE ATTRIBUTION in your instructions for how to use it):");
   const allItems = [...spaceItems, ...earthItems];
   if (allItems.length) {
@@ -1026,7 +1055,7 @@ function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, 
     }
     if (bits.length) {
       lines.push("");
-      lines.push(`ST. LOUIS SKY id=tonights-sky (optional; times are Central, and this episode is heard at about 6:30 AM): ${bits.join(", ")}.`);
+      lines.push(`ST. LOUIS SKY id=tonights-sky (optional; times are Central - compare them with the PUBLISH TIME above): ${bits.join(", ")}.`);
     }
   }
   // ADDED 2026-08-23 (closing gap #1, continuity): yesterday's script,
@@ -1100,6 +1129,12 @@ async function restoreQuote(env, reflection, quote, diagnostics) {
 // are about the appointments"). Detected on the first two sentences only.
 const THEME_OPENER_RE = /\b(?:today|tonight|this morning)(?:'s)?\s+(?:is|was|are)\s+(?:all\s+|mostly\s+|really\s+|a day\s+)?about\b|\b(?:today'?s|tonight'?s)\s+(?:stories|thread|theme|throughline|through-line)\b[^.!?]*\b(?:is|are|about|runs?)\b|\bevery story (?:i|we) (?:picked|chose)\b|\bthe (?:thread|throughline|through-line) (?:running )?(?:through|here)\b|\bstories (?:today )?(?:are|keep circling back to) (?:all )?about\b/i;
 const FIRST_PERSON_VERDICT_RE = /\bI(?: like| love| liked| find| found|'d rather| would rather| prefer| appreciate)\b|\bthat's fine\b/gi;
+// ADDED 2026-11-19: "From things that break apart to a mission about cleaning up after
+// them." (Nov 19) announces a transition instead of making one.
+const FROM_TO_SEGUE_RE = /^From\s+[^.!?,]{3,80}?\s+to\s+[^.!?,]{3,120}[.!?]$/; // no comma: \"From Guam to Taiwan, the storm...\" is a real sentence
+// ADDED 2026-11-19: "He was talking about seeing Earth from above" (Nov 19) is a guessed
+// context for the quote, which THE QUOTE rule forbids.
+const QUOTE_CONTEXT_RE = /\b(?:he|she|they)\s+(?:was|were|is|are)\s+(?:talking|speaking|writing|describing|referring|looking)\b/i;
 function leadingSentences(text, n) {
   return (String(text || "").match(/[^.!?]+[.!?]+/g) || [String(text || "")]).slice(0, n).map((x) => x.trim());
 }
@@ -1268,6 +1303,12 @@ function auditClaims(script, claims, validIds, sourceText, reflection = "", quot
     const echoed = [...proper].filter((w) => reflection.includes(w));
     if (echoed.length >= 3) flags.push({ type: "reflection-recap-candidate", detail: echoed.slice(0, 6).join(", ") });
   }
+  // ADDED 2026-11-19: Nov 19 review.
+  if (/spaceflight news api/i.test(script)) flags.push({ type: "aggregator-named-as-outlet", detail: "Spaceflight News API" });
+  for (const sent of script.match(/[^.!?]+[.!?]+/g) || []) {
+    if (FROM_TO_SEGUE_RE.test(sent.trim())) flags.push({ type: "from-to-segue", detail: sent.trim().slice(0, 90) });
+  }
+  if (reflection && QUOTE_CONTEXT_RE.test(reflection)) flags.push({ type: "quote-context-added", detail: (reflection.match(QUOTE_CONTEXT_RE) || [""])[0] });
   const THEME_NAMING = ["the theme running through", "the through-line here", "the throughline here", "what connects all of this", "what ties these together", "the common thread here"];
   const reflectionLower = (reflection || "").toLowerCase();
   for (const phrase of THEME_NAMING) {
@@ -1275,7 +1316,7 @@ function auditClaims(script, claims, validIds, sourceText, reflection = "", quot
   }
   if (reflection) {
     const r = reflection.toLowerCase();
-    const NUM_WORDS = /\b(three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion)\b/g;
+    const NUM_WORDS = /\b(couple|dozen|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion)\b/g;
     const stripped = quote ? reflection.split(quote.text).join(" ") : reflection;
     if (/\d/.test(stripped)) {
       flags.push({ type: "reflection-contains-digits", detail: (stripped.match(/\d[\d.,:]*/g) || []).join(", ").slice(0, 60) });
@@ -2390,6 +2431,37 @@ async function runPodcastIngestCore(env, opts = {}) {
     // contains reflection-too-long if the cap (130 words) was exceeded --
     // this is the first thing that ever actually acts on that flag instead
     // of just recording it.
+    // ADDED 2026-11-19: deterministic repairs for two Nov 19 flags. Each drops whole
+    // sentences only, and only when the split is lossless and the result stays long enough.
+    {
+      const splitSentences = (txt) => {
+        const parts = String(txt).match(/[^.!?]+[.!?]+["']?\s*/g) || [];
+        return parts.join("") === String(txt) ? parts : null;
+      };
+      let changed = false;
+      if (audit.flags.some((f) => f.type === "from-to-segue")) {
+        const parts = splitSentences(gen.script);
+        if (parts) {
+          const next = parts.filter((s) => !(FROM_TO_SEGUE_RE.test(s.trim()) && !/\d/.test(s) && s.trim().split(/\s+/).length < 25)).join("").trim();
+          if (next && next !== gen.script.trim() && next.split(/\s+/).length >= 220) { gen.script = next; changed = true; }
+        }
+      }
+      if (gen.reflection && audit.flags.some((f) => f.type === "quote-context-added")) {
+        const parts = splitSentences(gen.reflection);
+        if (parts) {
+          const next = parts.filter((s) => !(QUOTE_CONTEXT_RE.test(s) && !s.includes(quote.text))).join("").trim();
+          if (next && next !== gen.reflection.trim() && quoteIsVerbatim(next, quote)) { gen.reflection = next; changed = true; }
+        }
+      }
+      diagnostics.push({ step: "nov19-repairs", ok: true, changed });
+      if (changed) {
+        script = gen.reflection ? `${gen.script}\n\n${gen.reflection}` : gen.script;
+        const reAudit = auditClaims(gen.script, gen.claims, validIds, digest, gen.reflection, quote);
+        diagnostics.push({ step: "audit", ok: reAudit.clean, claims: reAudit.claimCount, flags: reAudit.flags, note: "post-nov19-repair re-audit" });
+        audit.flags = reAudit.flags;
+        audit.clean = reAudit.clean;
+      }
+    }
     // ADDED 2026-10-20: repair a theme-announcing opener (see stripThemeOpener).
     if (audit.flags.some((f) => f.type === "theme-opener")) {
       const stripped = stripThemeOpener(gen.script);

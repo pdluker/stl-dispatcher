@@ -195,6 +195,7 @@ export async function fetchSpaceflightNewsArticles(fetchImpl = fetch) {
       .map((a) => ({
         title: a.title,
         link: a.url,
+        sourceName: a.news_site || null, // ADDED 2026-11-19: the outlet, not "Spaceflight News API"
         pubDate: a.published_at ? new Date(a.published_at).toISOString() : null,
         // Truncated to match the RSS description field's own 500-char cap
         // above — keeps Haiku prompt size consistent regardless of which
@@ -1066,7 +1067,7 @@ export async function runSpaceIngest(env, fetchImpl = fetch) {
   });
 
   const allItemsRaw = feedResults.flatMap((r) =>
-    r.items.map((item) => ({ ...item, sourceName: r.feed.name, defaultCategory: r.feed.category }))
+    r.items.map((item) => ({ ...item, sourceName: item.sourceName || r.feed.name, defaultCategory: r.feed.category }))
   );
 
   // Drop anything older than the recency window BEFORE clustering/summarizing —

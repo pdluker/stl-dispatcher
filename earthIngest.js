@@ -79,7 +79,7 @@ const YELLOWSTONE_BBOX = { minlatitude: 44.0, maxlatitude: 45.2, minlongitude: -
 import { BROWSER_UA } from "./fetch-source.js";
 import { MODELS, postMessages, readMessage } from "./anthropic.js";
 const USER_AGENT = "stluker.com earth-ingest/1.0 (contact: pdluker@gmail.com)";
-const GVP_MAX_AGE_MS = 6 * 24 * 3600 * 1000; // re-fetch GVP at most ~weekly
+const GVP_MAX_AGE_MS = 20 * 3600 * 1000; // CHANGED 2026-11-19: was 6 days. The Supabase copy refreshes every 3 h; holding our copy for 6 days kept the 8-14 October report on air while Supabase already had 5-11 November (Nov 19). // re-fetch GVP at most ~weekly
 // Bump this whenever parseGvpRss's output shape changes (new fields, fixed
 // bugs, etc). A cached volcanoes block with a missing/older version is
 // treated as stale regardless of fetchedAt age - otherwise a parser fix can
@@ -832,6 +832,15 @@ async function runEarthIngest(env) {
   }
 
   // ---- best-effort source: USGS HANS elevated US volcanoes (2026-10-09) ----
+  // ADDED 2026-11-19: the age check above looks at when the copy was fetched, which stays
+  // fresh even when the report inside it is weeks old. Judge the report week itself.
+  {
+    const m = String(volcanoes.reportWeekOf || "").match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/);
+    const end = m ? Date.parse(`${m[2]} ${m[1]}, ${m[3]} 23:59:59 UTC`) : NaN;
+    if (Number.isFinite(end) && Date.now() - end > 14 * 86400000) {
+      warnings.push(`GVP weekly report is stale: the newest report in use is for ${volcanoes.reportWeekOf} (${Math.round((Date.now() - end) / 86400000)} days old). Compare Supabase gvp_rss_cache with volcano.si.edu/news/WeeklyVolcanoRSS.xml.`);
+    }
+  }
   let usVolcanoAlerts = (existing && existing.usVolcanoAlerts) || { fetchedAt: null, alerts: [] };
   try {
     const res = await fetchWithTimeout(HANS_ELEVATED_URL, 8000);
