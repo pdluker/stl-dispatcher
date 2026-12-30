@@ -52,7 +52,8 @@ const CREDITS_PER_CHAR = 0.5;
 // CHANGED 2026-12-21: speed 1 -> 0.94. Dec 18-21 ran 154-193 words per minute
 // on the same settings; 193 is fast for dense science names. Paired with the
 // paragraph breaks added in speakableForTts().
-const VOICE_SETTINGS = { stability: 0.45, similarity_boost: 0.75, speed: 0.94 };
+const VOICE_SETTINGS = { stability: 0.45, similarity_boost: 0.75, speed: 0.9 };
+// CHANGED 2026-12-30: 0.94 -> 0.9. At 0.94, Dec 22-30 still ran 156-187 wpm.
 const STORIES_FROM_SPACE = 4;
 // CHANGED 2026-08-13: 3 -> 4. With news items now flowing into the earth
 // side (see readEarthBlob), a cap of 3 meant live hazards would crowd out
@@ -70,7 +71,7 @@ STRUCTURE
 3. The reflection. See its own section below.
 
 WHEN THIS IS HEARD
-The episode publishes early in the morning, Central time: the exact time is the PUBLISH TIME line at the top of the source material. Listeners hear it then or later that day. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time is earlier than the PUBLISH TIME is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one. Every clock time you say is Central time: convert UTC, CET, Eastern or any other zone to Central before saying it, and never name another zone (Dec 20 said "Central European Time", Dec 21 "Eastern"). If you cannot convert a time with certainty, leave the time out. Write times the way people say them ("8:55 in the morning"), never as "0855".
+The episode publishes early in the morning, Central time: the exact time is the PUBLISH TIME line at the top of the source material. Listeners hear it then or later that day, and you do not know when, so never guess: no "just after you hear this", "right about now", or "minutes from now". Give the clock time. For a space station pass, also say where it rises, how high it gets and how long it lasts, when those are given. Never call the present moment "tonight" or "this evening". For sky events and passes, give the Central-time clock time when one is supplied, and say "this evening" or "tonight" only for something that happens later today. Anything whose supplied time is earlier than the PUBLISH TIME is not mentioned. If a sky event has no supplied time, do not invent one and do not imply one. Every clock time you say is Central time: convert UTC, CET, Eastern or any other zone to Central before saying it, and never name another zone (Dec 20 said "Central European Time", Dec 21 "Eastern"). If you cannot convert a time with certainty, leave the time out. Write times the way people say them ("8:55 in the morning"), never as "0855".
 
 SAY THE NEWS, NOT YOUR INPUTS
 The listener has no idea you were handed source lines, so never talk about them. Never say "supplied", "the supplied report", "the report gives", "the report gave", "the source material", "the source says", "the item", or "that is all we have". If a detail is missing, either leave it out silently or say it the way a reporter would ("no new launch date has been set"), not "no launch date was supplied". This is checked after generation.
@@ -79,7 +80,7 @@ NO GENERIC SAFETY ADVICE
 The listener is in St. Louis. Never tell them to check local warnings, follow emergency or seismic agency updates, or take precautions for an event elsewhere in the world ("worth checking local warnings", "local emergency updates are the thing to follow"). Say what happened and stop.
 
 THE LEAD
-Never lead with a thin item: an earthquake whose line has only magnitude, place and date, or a delay or scrub with no new date. Those can come later in a sentence or two, or be left out. On a day with a dated event listeners can see or act on (a solstice, an eclipse, a visible pass), that outranks a thin item.
+Never lead with a thin item: an earthquake whose line has only magnitude, place and date, or a delay or scrub with no new date. Those can come later in a sentence or two, or be left out. On a day with a rare dated event listeners can see (a solstice, an eclipse, a meteor shower peak), that outranks a thin item. Routine sky notes - the Moon's phase or position, a planet near the Moon, an ordinary space station pass - are never the lead: put them after the main stories, in a sentence or two.
 Lead with the item that matters most to people right now - a strong storm near or passing a populated place, a damaging earthquake, an event with a time listeners can act on - even if it fits the organizing idea less well than a quieter story. A typhoon passing an island outranks a picture of a nebula. When an item carries a CHANGE SINCE YESTERDAY note, that change is usually the news: say it.
 
 EVERY STORY NEEDS SOMETHING CONCRETE
@@ -558,6 +559,26 @@ async function readSourceBlob(ns, key, label) {
   }
 }
 
+// ADDED 2026-12-30: volcano descriptions arrive cut at a fixed length, so the
+// last sentence is often unfinished ("lava flows from vents along the") and was
+// read as a whole fact. Keep the finished sentences; if the only sentence is
+// unfinished, say so to the model.
+function dropFragment(text) {
+  const t = String(text || "").trim();
+  if (!t || /[.!?]["')]?$/.test(t)) return t;
+  let end = 0;
+  for (const m of t.matchAll(/[.!?](?=\s+[A-Z])/g)) end = m.index + 1;
+  return end ? t.slice(0, end) : `${t}... [TEXT CUT OFF HERE: do not use the last, unfinished detail]`;
+}
+
+// ADDED 2026-12-30: below magnitude 1 is instrument noise to a listener (Dec 30
+// aired a magnitude 0.13). Unknown magnitude is kept.
+const MIN_QUAKE_MAG = 1;
+function isMicroquake(ev) {
+  const m = ev.magnitude ?? ev.mag;
+  return m != null && Number.isFinite(Number(m)) && Number(m) < MIN_QUAKE_MAG;
+}
+
 async function readEarthBlob(ns, key) {
   const label = "earth";
   if (!ns) return { label, ok: false, error: "KV binding not present", events: [] };
@@ -570,6 +591,7 @@ async function readEarthBlob(ns, key) {
     for (const [region, block] of [["nmsz", data.nmsz], ["yellowstone", data.yellowstone]]) {
       if (!block || !Array.isArray(block.events)) continue;
       block.events.forEach((ev, i) => {
+        if (isMicroquake(ev)) return;
         const id = ev.id || `${region}-${i}`;
         const facts = [];
         if (ev.magnitude || ev.mag) facts.push(`magnitude ${ev.magnitude || ev.mag}`);
@@ -603,6 +625,7 @@ async function readEarthBlob(ns, key) {
       });
     }
     for (const q of data.quakes?.significant || []) {
+      if (isMicroquake(q)) continue;
       const id = q.id || `quake-${q.title || q.place || Math.random().toString(36).slice(2, 8)}`;
       // CHANGED 2026-08-13: summary was `q.description || ""`, but USGS
       // significant-quake objects have no `description` field -- so summary
@@ -697,7 +720,7 @@ async function readEarthBlob(ns, key) {
       events.push({
         id: v.id, kind: "volcano", name: v.name || "",
         title: `${v.name}, ${v.country} -- ${v.status}`,
-        summary: (data.volcanoes?.reportWeekOf ? `Smithsonian weekly report for ${data.volcanoes.reportWeekOf}: ` : "") + (v.description || "").trim(), // CHANGED 2026-11-19: the week, so a report is never read as today's news
+        summary: (data.volcanoes?.reportWeekOf ? `Smithsonian weekly report for ${data.volcanoes.reportWeekOf}: ` : "") + dropFragment(v.description), // CHANGED 2026-11-19: the week, so a report is never read as today's news
         whyItMatters: why[v.id] || ""
       });
     }
@@ -978,6 +1001,19 @@ function selectSpaceStories(stories, max, staleIds) {
 // TONIGHT'S SKY below), valid claim sources whenever the line is present.
 const DIGEST_EXTRA_IDS = ["regional-status", "tonights-sky"];
 
+// ADDED 2026-12-30: what a listener needs to find the station; the time alone
+// (all the script had before) doesn't say where to look.
+function describePass(pass) {
+  const dir = (c) => COMPASS_WORDS[String(c || "").toUpperCase()] || null;
+  const out = [];
+  if (dir(pass.riseCompass)) out.push(`rises in the ${dir(pass.riseCompass)}`);
+  const el = pass.culminationElevationDeg;
+  if (typeof el === "number") out.push(el >= 70 ? "climbs almost overhead" : el >= 40 ? "climbs high in the sky" : "stays fairly low in the sky");
+  if (dir(pass.setCompass)) out.push(`sets in the ${dir(pass.setCompass)}`);
+  if (pass.durationSec >= 60) out.push(`lasts about ${Math.round(pass.durationSec / 60)} minutes`);
+  return out.length ? ` (${out.join(", ")})` : "";
+}
+
 function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, staleSpaceIds = null, recentIdeas = []) {
   const lines = [];
   // CHANGED 2026-09-16: prompted by Cyclone Lowell reporting the exact same
@@ -1018,10 +1054,13 @@ function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, 
     lines.push("- (no stories available today)");
   }
   const quietNotes = [];
-  if (earth.raw?.nmsz?.status === "quiet" && !earthItems.some((l) => l.includes("id=nmsz"))) {
+  // CHANGED 2026-12-30: "quiet, no events" ran in most episodes and is not news.
+  // Offer it only when yesterday's episode reported a quake in that region.
+  const quakeAiredYesterday = (re) => String(yesterday?.script || "").split(/\n\s*\n/).some((para) => re.test(para) && /\bmagnitude\b/i.test(para));
+  if (earth.raw?.nmsz?.status === "quiet" && quakeAiredYesterday(/New Madrid/i) && !earthItems.some((l) => l.includes("id=nmsz"))) {
     quietNotes.push("New Madrid seismic zone: quiet, no events in the last 24 hours.");
   }
-  if (earth.raw?.yellowstone?.status === "quiet" && !earthItems.some((l) => l.includes("id=yellowstone"))) {
+  if (earth.raw?.yellowstone?.status === "quiet" && quakeAiredYesterday(/Yellowstone/i) && !earthItems.some((l) => l.includes("id=yellowstone"))) {
     quietNotes.push("Yellowstone: quiet, no events in the last 24 hours.");
   }
   if (quietNotes.length) {
@@ -1042,7 +1081,10 @@ function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, 
     // visible pass that rises at least 15 minutes after the run, labelled with
     // its real part of day and weekday in Central time.
     const nowMs = Date.now();
-    const pass = (sky.issPasses || [sky.issNextVisiblePass]).find((p) => p && p.visible && p.riseTime && Date.parse(p.riseTime) > nowMs + 15 * 60000);
+    // CHANGED 2026-12-30: prefer a pass at least an hour out within the next
+    // day. The Dec 30 pass came 21 minutes after publish, too soon for most.
+    const passes = (sky.issPasses || [sky.issNextVisiblePass]).filter((p) => p && p.visible && p.riseTime && Date.parse(p.riseTime) > nowMs + 15 * 60000);
+    const pass = passes.find((p) => { const t = Date.parse(p.riseTime); return t > nowMs + 60 * 60000 && t < nowMs + 24 * 3600000; }) || passes[0];
     if (pass) {
       const when = new Date(pass.riseTime);
       const ct = (d, o) => d.toLocaleString("en-US", { timeZone: "America/Chicago", ...o });
@@ -1051,7 +1093,7 @@ function buildSourceDigest(space, earth,yesterday = null, staleEarthIds = null, 
       const part = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
       const sameDay = ct(when, { dateStyle: "short" }) === ct(new Date(nowMs), { dateStyle: "short" });
       const dayWord = sameDay ? `this ${part}` : `${ct(when, { weekday: "long" })} ${part}`;
-      bits.push(`an ISS pass visible from St. Louis ${dayWord} around ${toSpeakableAscii(local)} Central`);
+      bits.push(`an ISS pass visible from St. Louis ${dayWord} around ${toSpeakableAscii(local)} Central${describePass(pass)}`);
     }
     if (bits.length) {
       lines.push("");
@@ -1150,6 +1192,111 @@ function stripThemeOpener(script) {
   return rest.split(/\s+/).length >= 220 ? rest : script;
 }
 
+const LISTENER_TIMING = /\b(?:just|shortly|right|soon|minutes) (?:after|before|as|when) you(?:'re)? (?:hear|listen)\w*|\bright about now\b|\bminutes from now\b/i;
+
+// ADDED 2026-12-30: outlets a script names. Outlet tags on today's source items
+// count wherever they appear; agencies that are usually the subject of a story
+// ("NASA's TESS satellite") count only when a reporting verb credits them.
+const MAX_OUTLETS = 2;
+const AGENCY_OUTLETS = /^(?:NASA|ESA|NOAA|USGS|JAXA|ISRO|SpaceX)\b/i;
+function outletsNamed(script, sourceText, verbHits = []) {
+  const tags = [...String(sourceText).matchAll(/\[outlet=([^\]]+)\]/g)].map((m) => m[1].trim());
+  const names = [...new Set(tags)].filter((t) => !AGENCY_OUTLETS.test(t) && script.includes(t));
+  if (/\bSmithsonian\b/.test(script)) names.push("Smithsonian");
+  for (const hit of verbHits) {
+    const h = hit.toLowerCase();
+    if (!names.some((n) => h.includes(n.toLowerCase()) || n.toLowerCase().includes(h))) names.push(hit);
+  }
+  return names;
+}
+// Splits after sentence punctuation but not inside "0.13" or after "St.".
+function sentencesOf(text) {
+  return String(text).split(/(?<=[.!?]["']?)(?<!\b(?:St|Dr|Mr|Ms|Mrs|Mt|U\.S|a\.m|p\.m)\.)\s+/).filter(Boolean);
+}
+// Rewrites the sentences that credit outlets past MAX_OUTLETS. Routine sky
+// guides go first, since those facts need a source least. A rewrite is used
+// only if the outlet is gone and every number survives.
+async function trimOutlets(env, script, names, diagnostics) {
+  const ranked = [...names].sort((a, b) => /Astronomy Magazine/i.test(a) - /Astronomy Magazine/i.test(b));
+  const extra = ranked.slice(MAX_OUTLETS);
+  let out = script, done = 0;
+  for (const name of extra) {
+    for (const target of sentencesOf(out).filter((s) => s.includes(name)).slice(0, 2)) {
+      try {
+        const res = await postMessages(env, {
+          model: SCRIPT_MODEL, max_tokens: 1500, thinking: HELPER_THINKING,
+          messages: [{ role: "user", content: `Rewrite this sentence from a spoken news briefing so it no longer names "${name}" as the source. Keep every fact, number, date, name and hedge exactly, add nothing, and keep the plain spoken voice. Return ONLY the rewritten sentence.\n\nSentence: ${target}` }]
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const next = toSpeakableAscii((await readMessage(env, res, { tag: "podcast:outlet-trim" })).text);
+        const nums = target.match(/\d[\d.,]*\d|\d/g) || [];
+        if (next.length > 15 && next.length < target.length * 1.5 && !next.includes(name) && nums.every((n) => next.includes(n))) {
+          out = out.replace(target, () => next);
+          done++;
+        }
+      } catch (err) {
+        diagnostics.push({ step: "outlet-trim", ok: false, outlet: name, error: String(err.message || err).slice(0, 150) });
+      }
+    }
+  }
+  diagnostics.push({ step: "outlet-trim", ok: true, extra, rewritten: done });
+  return out;
+}
+
+const REFLECTION_REVIEW_SCHEMA = {
+  type: "object",
+  properties: {
+    problems: { type: "array", items: { type: "string" } },
+    quoteId: { type: "string" },
+    reflection: { type: "string" }
+  },
+  required: ["problems", "quoteId", "reflection"],
+  additionalProperties: false
+};
+// ADDED 2026-12-30: reads the finished script and reflection together. Dec 30's
+// said "a contract nobody can read ahead of time" about what the story called
+// standard terms, around a quote that fit neither story. It may swap the quote
+// for another candidate. Any rewrite that fails a check below is discarded.
+async function reviewReflection(env, script, reflection, quote, candidates, diagnostics) {
+  const keep = { reflection, quote };
+  try {
+    const res = await postMessages(env, {
+      model: SCRIPT_MODEL, max_tokens: 6000, thinking: { type: "adaptive" },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: REFLECTION_REVIEW_SCHEMA } },
+      messages: [{ role: "user", content: `Below are today's spoken news script and its closing reflection. Check the reflection for:
+1. any claim the script does not support, or that contradicts it
+2. a quotation with no honest connection to the story the reflection is about
+3. a strained comparison tying unrelated stories together
+4. a closing line that repeats an image or phrase already used in the script or reflection
+
+If there are none, return problems as an empty array, quoteId "${quote.id}", and the reflection unchanged.
+Otherwise list them briefly and rewrite the reflection: 45 to 90 words, plain and conversational, about ONE story from the script, using ONE quotation from the list word for word with its speaker's name. Pick the quotation that fits that story best and return its id. Say nothing about when or why the speaker said it. No numbers, dates, questions, instructions to the listener, or deaths. End on a plain sentence, not a slogan.
+
+QUOTATIONS:
+${candidates.map((q) => `${q.id} | ${q.who} | "${q.text}"`).join("\n")}
+
+SCRIPT:
+${script}
+
+REFLECTION:
+${reflection}` }]
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const r = parseScriptJson((await readMessage(env, res, { tag: "podcast:reflection-review" })).text.trim());
+    if (!r.problems?.length) { diagnostics.push({ step: "reflection-review", ok: true, changed: false }); return keep; }
+    const next = toSpeakableAscii(r.reflection || "");
+    const q = candidates.find((c) => c.id === r.quoteId);
+    const words = next.split(/\s+/).filter(Boolean).length;
+    const bad = !q ? "unknown quote id" : !quoteIsVerbatim(next, q) ? "quote not verbatim" : !next.includes(q.who) ? "speaker not named"
+      : words < 30 || words > 130 ? `${words} words` : /\d/.test(next.split(q.text).join(" ")) ? "contains digits" : null;
+    diagnostics.push({ step: "reflection-review", ok: !bad, changed: !bad, problems: r.problems.map((x) => String(x).slice(0, 160)).slice(0, 5), quoteId: r.quoteId, ...(bad ? { note: `rewrite rejected (${bad}); keeping original` } : {}) });
+    return bad ? keep : { reflection: next, quote: q };
+  } catch (err) {
+    diagnostics.push({ step: "reflection-review", ok: false, error: String(err.message || err).slice(0, 150) });
+    return keep;
+  }
+}
+
 function auditClaims(script, claims, validIds, sourceText, reflection = "", quote = null) {
   const flags = [];
   const cited = Array.isArray(claims) ? claims : [];
@@ -1185,8 +1332,12 @@ function auditClaims(script, claims, validIds, sourceText, reflection = "", quot
   if (repeatedOutlets.length) {
     flags.push({ type: "outlet-repeated", detail: repeatedOutlets.join(", ") });
   }
-  if (outletHits.length > 2) {
-    flags.push({ type: "too-many-outlets", detail: `${outletHits.length} citations: ${outletHits.join(", ")}` });
+  // CHANGED 2026-12-30: counts distinct outlets by name as well as by verb. The
+  // verb patterns missed "Astronomy Magazine says" and "The Smithsonian weekly
+  // report", so Dec 30 counted 3 of its 5.
+  const namedOutlets = outletsNamed(script, sourceText, outletHits);
+  if (namedOutlets.length > MAX_OUTLETS) {
+    flags.push({ type: "too-many-outlets", detail: `${namedOutlets.length} outlets: ${namedOutlets.join(", ")}` });
   }
   // ADDED 2026-08-13: nothing in the audit ever checked length, so a run of
   // ~410-word episodes (46% of target) shipped for a week with no signal
@@ -1221,6 +1372,9 @@ function auditClaims(script, claims, validIds, sourceText, reflection = "", quot
   const GENERIC_ADVICE = /\bcheck(?:ing)? (?:local|official) (?:warnings|advisories)\b|\b(?:emergency|seismic|agency) (?:and [a-z]+ )?(?:agency )?updates\b|\bworth checking\b|\btake precautions\b/gi;
   const adviceHits = [...script.matchAll(GENERIC_ADVICE)].map((m) => m[0]);
   if (adviceHits.length) flags.push({ type: "generic-safety-advice", detail: adviceHits.join(", ").slice(0, 80) });
+  // ADDED 2026-12-30: guesses about when the listener is listening (Dec 25, 27, 30).
+  const timingHit = script.match(LISTENER_TIMING);
+  if (timingHit) flags.push({ type: "listener-timing", detail: timingHit[0] });
   const CONNECTOR_CRUTCHES = ["meanwhile,", "also,", "in addition,", "elsewhere,", "speaking of", "in other news", "turning now to", "next up", "moving on to", "nothing to do with"];
   const scriptLower = script.toLowerCase();
   for (const phrase of CONNECTOR_CRUTCHES) {
@@ -1419,6 +1573,14 @@ function pickQuote(theme, recentIds = []) {
   return pool[Number(seed) % pool.length];
 }
 
+// ADDED 2026-12-30: the day's quote plus other unused ones for reviewReflection.
+function quoteCandidates(quote, recentIds = [], n = 10) {
+  const recent = new Set(recentIds.slice(0, 8));
+  const rest = QUOTES.filter((q) => q.id !== quote.id && !recent.has(q.id));
+  const start = Number(utcDayKey().split("-").join("")) % Math.max(1, rest.length);
+  return [quote, ...rest.slice(start), ...rest.slice(0, start)].slice(0, n);
+}
+
 const CLOSEOUTS = [
   { id: "thats-show-date", render: (date) => `That's Earth and Orbit for ${date}.` },
   { id: "thats-show-date-tomorrow", render: (date) => `That's Earth and Orbit for ${date}. Same time tomorrow.` },
@@ -1489,7 +1651,7 @@ async function accountHasRoom(env, need, diagnostics) {
 // allowed: "that is all the report gives" usually carries no fact.
 const LISTENER_FACING_PROBLEM = /\bsupplied\b|\bthe (?:report|source|item|line) (?:gives|gave)\b|\bsource material\b|\bsource line\b|\bthat is all (?:we have|it gives|the report)|\bcheck(?:ing)? (?:local|official) (?:warnings|advisories)\b|\b(?:emergency|seismic|agency) (?:and [a-z]+ )?(?:agency )?updates\b|\bworth checking\b|\btake precautions\b/i;
 async function repairListenerFacingPhrases(env, script, diagnostics) {
-  const sentences = (script.match(/[^.!?]+[.!?]+/g) || []).filter((s) => LISTENER_FACING_PROBLEM.test(s)).slice(0, 4);
+  const sentences = (script.match(/[^.!?]+[.!?]+/g) || []).filter((s) => LISTENER_FACING_PROBLEM.test(s) || LISTENER_TIMING.test(s)).slice(0, 4);
   let repaired = script, done = 0;
   for (const target of sentences) {
     try {
@@ -1499,13 +1661,15 @@ async function repairListenerFacingPhrases(env, script, diagnostics) {
         thinking: HELPER_THINKING,
         messages: [{
           role: "user",
-          content: `This sentence is from a spoken news briefing for a listener in St. Louis. It either talks about the writer's inputs (words like "supplied", "the report gives", "source material") or tells the listener to check warnings or agency updates for a far-away event. Rewrite it as a reporter would say it to the listener: keep every fact exactly, never mention reports, sources or what was supplied, and drop any safety advice. If the sentence carries no fact once that is removed, return exactly DELETE. Return ONLY the rewritten sentence (or DELETE), no quotes.\n\nSentence: ${target.trim()}`
+          content: `This sentence is from a spoken news briefing for a listener in St. Louis. It either talks about the writer's inputs (words like "supplied", "the report gives", "source material") or tells the listener to check warnings or agency updates for a far-away event, or guesses when the listener is hearing it ("just after you hear this", "right about now"). Rewrite it as a reporter would say it to the listener: keep every fact exactly, never mention reports, sources or what was supplied, and drop any safety advice or guess about listening time (keep clock times). If the sentence carries no fact once that is removed, return exactly DELETE. Return ONLY the rewritten sentence (or DELETE), no quotes.\n\nSentence: ${target.trim()}`
         }]
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const out = (await readMessage(env, res, { tag: "podcast:phrase-repair" })).text.trim();
-      if (out === "DELETE") { repaired = repaired.replace(target, " "); done++; continue; }
-      if (out && out.length > 10 && !LISTENER_FACING_PROBLEM.test(out)) { repaired = repaired.replace(target, ` ${out} `); done++; }
+      if (out === "DELETE") { repaired = repaired.replace(target, () => target.match(/^\s*/)[0]); done++; continue; }
+      // CHANGED 2026-12-30: keep the leading whitespace; it can be a paragraph
+      // break, which is also where the voice pauses.
+      if (out && out.length > 10 && !LISTENER_FACING_PROBLEM.test(out) && !LISTENER_TIMING.test(out)) { repaired = repaired.replace(target, () => target.match(/^\s*/)[0] + out); done++; }
     } catch (err) {
       diagnostics.push({ step: "phrase-repair", ok: false, error: String(err.message || err).slice(0, 150) });
     }
@@ -2357,7 +2521,7 @@ async function runPodcastIngestCore(env, opts = {}) {
     diagnostics.push({ step: "recent-repeats", ok: true, episodesChecked: recentEpisodes.map((e) => e.day), earth: [...recentAired.earthIds], space: [...recentAired.spaceIds] });
     const digest = buildSourceDigest(space, earth, yesterday, earthAvoid.size ? earthAvoid : null, spaceAvoid.size ? spaceAvoid : null, ledger.recentOrganizingIdeas || []);
     const theme = dayTheme(space, earth);
-    const quote = pickQuote(theme, ledger.recentQuotes || []);
+    let quote = pickQuote(theme, ledger.recentQuotes || []); // reviewReflection may swap it
     diagnostics.push({ step: "quote", ok: true, theme, id: quote.id, who: quote.who });
     const closeout = pickCloseout(ledger.recentCloseouts || []);
     diagnostics.push({ step: "closeout", ok: true, id: closeout.id });
@@ -2544,13 +2708,33 @@ async function runPodcastIngestCore(env, opts = {}) {
 
     // ADDED 2026-12-21: same one-sentence repair for pipeline language and
     // generic safety advice (both flagged in auditClaims), script only.
-    if (audit.flags.some((f) => f.type === "pipeline-language" || f.type === "generic-safety-advice")) {
+    if (audit.flags.some((f) => f.type === "pipeline-language" || f.type === "generic-safety-advice" || f.type === "listener-timing")) {
       const repairedScriptOnly = await repairListenerFacingPhrases(env, gen.script, diagnostics);
       if (repairedScriptOnly !== gen.script) {
         gen.script = repairedScriptOnly;
         script = gen.reflection ? `${gen.script}\n\n${gen.reflection}` : gen.script;
         const reAudit = auditClaims(gen.script, gen.claims, validIds, digest, gen.reflection, quote);
         diagnostics.push({ step: "audit", ok: reAudit.clean, claims: reAudit.claimCount, flags: reAudit.flags, note: "post-phrase-repair re-audit" });
+        audit.flags = reAudit.flags;
+        audit.clean = reAudit.clean;
+      }
+    }
+
+    // ADDED 2026-12-30: last two repairs, on the text as it will be read.
+    {
+      const before = [gen.script, gen.reflection].join("\u0000");
+      if (audit.flags.some((f) => f.type === "too-many-outlets")) {
+        gen.script = await trimOutlets(env, gen.script, outletsNamed(gen.script, digest), diagnostics);
+      }
+      if (gen.reflection) {
+        const reviewed = await reviewReflection(env, gen.script, gen.reflection, quote, quoteCandidates(quote, ledger.recentQuotes || []), diagnostics);
+        gen.reflection = reviewed.reflection;
+        quote = reviewed.quote;
+      }
+      if ([gen.script, gen.reflection].join("\u0000") !== before) {
+        script = gen.reflection ? `${gen.script}\n\n${gen.reflection}` : gen.script;
+        const reAudit = auditClaims(gen.script, gen.claims, validIds, digest, gen.reflection, quote);
+        diagnostics.push({ step: "audit", ok: reAudit.clean, claims: reAudit.claimCount, flags: reAudit.flags, note: "post-review re-audit" });
         audit.flags = reAudit.flags;
         audit.clean = reAudit.clean;
       }
