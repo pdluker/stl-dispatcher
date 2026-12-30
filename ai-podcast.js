@@ -56,6 +56,7 @@
 // deliberately NO fallback to ELEVENLABS_VOICE_ID -- an episode billed as
 // "in my voice" going out in the stock narrator's voice is worse than none.
 
+import { masterSpeech } from './audio-master.js';
 import { callClaude, utcDayKey, AI_FEEDS } from './ai-ingest.js';
 
 // Company blogs (OpenAI, Google DeepMind, ...) appear as link "sources" but
@@ -66,8 +67,9 @@ const FIRST_PARTY_SOURCES = new Set(AI_FEEDS.filter((f) => f.firstParty).map((f)
 
 const TTS_MODEL = 'eleven_flash_v2_5';
 const CREDITS_PER_CHAR = 0.5;
-// speed 1 -> 0.93 on 2026-12-29: episodes ran 164-193 wpm, too fast for names and numbers.
-const VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.8, speed: 0.93 };
+// Episodes ran 164-193 wpm at speed 1, too fast for names and numbers. 0.93 on
+// 2026-12-29 still gave 180; 0.90 since 2026-12-30.
+const VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.8, speed: 0.9 };
 const TARGET_WORDS = 600; // was 720 until 2026-10-16; ident + closeout included
 const MIN_WORDS = 600;
 const SHORT_FLOOR = 420; // lint only flags below this; see lintScript() note
@@ -105,9 +107,9 @@ You are given several days of the AI Daily edition from ai.stluker.com (each wit
 
 WHAT YOU WRITE: five pieces, assembled by code in this order:
   coldOpen  ->  [fixed ident, supplied by code]  ->  body  ->  watch  ->  [fixed closeout, supplied by code]
-The ident ("I'm Paul Luker, and this is ${SHOW.title} for <date>.") and the closeout are added for you. Do NOT write a greeting, the show name, the date, "welcome", a sign-off, or a request to subscribe anywhere.
+The ident ("I'm Paul Luker, and this is ${SHOW.title} for <date>.") and the closeout are added for you. Do NOT write a greeting, the show name, the date, "welcome", a sign-off, or a request to subscribe anywhere. When Anthropic or Claude leads the episode, code also adds a one-line disclosure after the ident; don't write one yourself.
 
-1. coldOpen (25-50 words). The hook. Start inside the most interesting thing that happened, with a concrete detail, as if continuing a conversation. Not a summary of the episode, not "this week in AI", not a question. It must make someone keep listening past the first 15 seconds.
+1. coldOpen (25-50 words). The hook. Start inside the most interesting thing that happened, with a concrete detail, as if continuing a conversation. Not a summary of the episode, not "this week in AI", not a question. It must make someone keep listening past the first 15 seconds. The body comes seconds later and must not explain it again: give the hook here, then have the body pick up with what the hook left out (who, how, what happened next). Never repeat its numbers or restate its facts.
 
 2. body (about 420-480 words). The heart of it.
    STEP ONE, before writing: find the organizing idea. Across these days, what is the actual story of the stretch? A shift, a tension, a pattern, a contradiction ("everyone shipped agents; nobody shipped a way to check their work"). Choose stories by that idea, not by importance score alone. If nothing honestly connects, don't force it: say so in organizingIdea and let the episode be a cleaner list.
@@ -133,7 +135,7 @@ THE NOTES ARE FOR YOU. The "why it matters" line on each story is a note to the 
 
 SEGUES. A segue is a sentence where the next story is already implied by how you ended the last one. If you need "meanwhile", "also", "in other news", "elsewhere", "speaking of", or "moving on", rewrite the boundary instead. If two stories share nothing, it is fine to just start the next one on its own terms, or to say plainly that it's unrelated.
 
-CONTINUITY. If the previous episode's script is supplied and a story continues something it covered (or it said to watch something that now happened), call back to it in one plain line: "Last episode I said to watch for X. It shipped." Use the previous script ONLY to know what was said. Never take a fact from it, never re-explain background listeners already heard, never reuse its sentences. Airtime follows what changed: a continuing story with nothing new gets one clause or nothing.
+CONTINUITY. Before you write, compare the material with the previous episode, story by story, and list every story that moved forward since then in "continues" (same bill, same company dispute, same breach, even if the angle is new). Every story you list and use gets a callback that names the link: "On Monday it was a reported warning about World War III. Now he says he won't sign it, and it becomes law anyway." If the previous episode's script is supplied and a story continues something it covered (or it said to watch something that now happened), call back to it in one plain line: "Last episode I said to watch for X. It shipped." Use the previous script ONLY to know what was said. Never take a fact from it, never re-explain background listeners already heard, never reuse its sentences. Airtime follows what changed: a continuing story with nothing new gets one clause or nothing.
 
 THE FACT RULES (these are checked by code after you write)
 - Use ONLY facts in the material. Never add a number, name, date, benchmark, price, quote, product, or claim that is not there, even if you are confident it is true. If the material is thin on a story, say less.
@@ -145,6 +147,7 @@ THE FACT RULES (these are checked by code after you write)
 - Hacker News points and comment counts are not news. Don't say them.
 - Who did it stays exactly as vague as the material. "One AI bot cheated" never becomes "one of" two named products; "researchers" never becomes a named lab; "a company" never becomes a guessed company. Takes must not invent a premise either ("the rules said win at any cost" when the material says nothing about the rules).
 - No invented quotes. Never present anyone's words in quotation marks unless the material quotes them.
+- Credit the source of a scoop. When the material says who obtained a recording, leaked a document or broke a story, name them ("The New York Times obtained a recording..."), never "a recording has surfaced". This credit doesn't count toward the outlet limit below.
 - Attribution: name a news outlet at most ${MAX_NAMED_OUTLETS} times in the whole episode, ideally once on the lead ("TechCrunch reported..."). Only outlets listed for that story. Never name the same outlet twice. Companies that are the subject of a story (OpenAI, Google, Anthropic...) are not outlets; name them as often as the story needs.
 - Disasters, layoffs, harm to people: reported plainly. No silver linings, no jokes.
 
@@ -165,7 +168,7 @@ BLURB: 1-2 plain sentences for show notes naming the main stories.
 NEWSLETTER LEDE: 2-3 plain sentences opening the email roundup that goes out with this episode, naming what mattered most across these days. Written to be read, not heard. Same fact rules as everything above. No greeting, no sign-off, no "this week in AI", no show name.
 
 Return ONLY a JSON object:
-{"organizingIdea":"<5-15 words, or 'no strong connection found'>","title":"...","blurb":"...","coldOpen":"...","body":"...","watch":"...","newsletterLede":"..."}`;
+{"continues":["<story that moved forward since the previous episode>"],"organizingIdea":"<5-15 words, or 'no strong connection found'>","title":"...","blurb":"...","coldOpen":"...","body":"...","watch":"...","newsletterLede":"..."}`;
 
 // ── helpers ────────────────────────────────────────────────────────────────
 function wordCount(s) { return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
@@ -339,6 +342,12 @@ const INPUT_TALK = /\b(?:the|these|this) (?:(?:available|supplied|provided|linke
 // Aired in 33 of the first 35 episodes; an earlier prompt suggested it.
 const STOCK_READ = /\b(?:easy|obvious|tempting|lazy) read\b/gi;
 
+// Wording that ties a story to an earlier episode.
+const CALLBACK = /\b(?:(?:on|since|from|back) (?:monday|wednesday|friday)|(?:monday|wednesday|friday)'s|last (?:episode|time|week)|previous episode|earlier this week|i (?:said|told you|mentioned)|we (?:talked|heard)|as i said)\b/i;
+// Claude writes this show, so listeners are told when its maker is the story.
+const ANTHROPIC = /\b(?:Anthropic|Claude|(?:Opus|Sonnet|Haiku|Fable) \d)/;
+const DISCLOSURE = 'A quick note first: this show is written with Claude, which Anthropic makes.';
+
 // ── lint: what code can check after generation ─────────────────────────────
 const BANNED = [
   'meanwhile', 'in other news', 'speaking of', "let's dive in", 'dive into', 'buckle up', 'game-changer',
@@ -391,6 +400,19 @@ export function lintScript(parts, sourceText, outlets) {
   for (const [k, v] of Object.entries({ coldOpen: parts.coldOpen, body: parts.body, watch: parts.watch })) {
     if (/\?\s*$/.test(String(v || '').trim())) issues.push(`The ${k} ends on a question. End it on a statement.`);
   }
+
+  // 4b. The body must not retell the cold open (Dec 30 gave the same 153
+  // queries twice in 30 seconds). Numbers in names ("Opus 5.6") don't count.
+  const hookNums = [...new Set((String(parts.coldOpen || '').match(/(?<![A-Z][\w'.]*[ -])(?<![\w.,$-])\$?\d[\d,.]*\d%?/g) || []))];
+  const retold = hookNums.filter((n) => String(parts.body || '').includes(n));
+  const runs = (t) => { const w = String(t || '').toLowerCase().match(/[a-z0-9']+/g) || []; return w.slice(5).map((_, i) => w.slice(i, i + 6).join(' ')); };
+  const bodyRuns = new Set(runs(parts.body));
+  const copied = runs(parts.coldOpen).find((x) => bodyRuns.has(x));
+  if (retold.length || copied) issues.push(`The body retells the cold open (${[...retold, copied].filter(Boolean).map((x) => `"${x}"`).join(', ')}). Say it once: keep it in the cold open and have the body move on to what the hook left out.`);
+
+  // 4c. A continuing story needs its callback.
+  const continues = (Array.isArray(parts.continues) ? parts.continues : []).filter(Boolean);
+  if (continues.length && !CALLBACK.test(writer)) issues.push(`You listed stories that continue from the previous episode (${continues.join('; ')}) but never say so. Add a one-line callback, or drop the story.`);
 
   // 5. Negation crutch, at most once. Catches "It's not X. It's Y." and
   // "this isn't X, it's Y" (the 2026-10-05 dry run used the latter 3 times).
@@ -492,7 +514,7 @@ async function writeScript(env, today, editions, prevEpisode, prevCloseoutId, di
   try {
     const audit = await callClaude(env, {
       system: 'You are a fact checker for a spoken news script. You compare every factual claim in the script to the source material and fix only what the material does not support. You never touch opinions that are clearly framed as opinions about given facts, style, structure, or anything that is supported.',
-      user: `SOURCE MATERIAL:\n${digest}\n\nSCRIPT (JSON):\n${JSON.stringify({ coldOpen: parts.coldOpen, body: parts.body, watch: parts.watch, newsletterLede: parts.newsletterLede || '' })}\n\nFind every place where the script:\n- states a fact, number, name, mechanism, or premise not in the material\n- assigns an action to a more specific party than the material does (e.g. "one of [named products]" when the material says "one bot")\n- drops a hedge the material has (reportedly, apparently, appears, may, plans to, initially, testing)\n- upgrades a stage (test -> launch, plans -> did)\n- presents an inference as fact without "I think" style framing\n- contradicts the material or itself about how something works (e.g. says an ad appears "next to" an image, then "inside the output, not next to it")\n- states a general claim about users, markets, popularity, or history as fact ("one of the stickiest things people do", "used to need a person") that the material does not give; cut it or reframe it as an explicit opinion\n\nFix each with the smallest possible edit: restore the hedge, loosen the attribution, or cut the clause. Keep length, voice, and everything supported exactly as is.\n\nReturn ONLY JSON: {"changes":[{"before":"...","after":"...","why":"..."}],"coldOpen":"...","body":"...","watch":"...","newsletterLede":"..."}. If nothing needs fixing, return an empty changes array and the pieces unchanged.`,
+      user: `SOURCE MATERIAL:\n${digest}\n\nPREVIOUS EPISODE (callbacks to it are fine: "on Monday I said..."; it is not a source for anything else):\n${prevEpisode?.script || 'none'}\n\nSCRIPT (JSON):\n${JSON.stringify({ coldOpen: parts.coldOpen, body: parts.body, watch: parts.watch, newsletterLede: parts.newsletterLede || '' })}\n\nFind every place where the script:\n- states a fact, number, name, mechanism, or premise not in the material\n- assigns an action to a more specific party than the material does (e.g. "one of [named products]" when the material says "one bot")\n- drops a hedge the material has (reportedly, apparently, appears, may, plans to, initially, testing)\n- hides who obtained a recording, leaked a document or broke a story when the material names them ("a recording surfaced")\n- upgrades a stage (test -> launch, plans -> did)\n- presents an inference as fact without "I think" style framing\n- contradicts the material or itself about how something works (e.g. says an ad appears "next to" an image, then "inside the output, not next to it")\n- states a general claim about users, markets, popularity, or history as fact ("one of the stickiest things people do", "used to need a person") that the material does not give; cut it or reframe it as an explicit opinion\n\nFix each with the smallest possible edit: restore the hedge, loosen the attribution, or cut the clause. Keep length, voice, and everything supported exactly as is.\n\nReturn ONLY JSON: {"changes":[{"before":"...","after":"...","why":"..."}],"coldOpen":"...","body":"...","watch":"...","newsletterLede":"..."}. If nothing needs fixing, return an empty changes array and the pieces unchanged.`,
     });
     const audited = parseJsonLoose(audit.text);
     const changes = Array.isArray(audited.changes) ? audited.changes : [];
@@ -513,7 +535,8 @@ async function writeScript(env, today, editions, prevEpisode, prevCloseoutId, di
 
   const closeout = pickCloseout(today, prevCloseoutId);
   const ident = `I'm ${SHOW.host}, and this is ${SHOW.title} for ${spokenDate(today)}.`;
-  const script = toSpeakable([parts.coldOpen, ident, parts.body, parts.watch, closeout.render(nextEpisodeDay(today))].map((s) => String(s).trim()).join('\n\n'));
+  const disclosure = ANTHROPIC.test(parts.coldOpen) ? ` ${DISCLOSURE}` : '';
+  const script = toSpeakable([parts.coldOpen, ident + disclosure, parts.body, parts.watch, closeout.render(nextEpisodeDay(today))].map((s) => String(s).trim()).join('\n\n'));
   return {
     title: String(parts.title || `${SHOW.title}: ${spokenDate(today)}`).slice(0, 100),
     blurb: String(parts.blurb || ''),
@@ -527,18 +550,35 @@ async function writeScript(env, today, editions, prevEpisode, prevCloseoutId, di
   };
 }
 
-async function synthesize(env, text, diagnostics) {
-  const url = `https://api.elevenlabs.io/v1/text-to-speech/${env.ELEVENLABS_AI_VOICE_ID}?output_format=mp3_44100_128`;
+async function requestSpeech(env, text, format) {
+  const url = `https://api.elevenlabs.io/v1/text-to-speech/${env.ELEVENLABS_AI_VOICE_ID}?output_format=${format}`;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
+    headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ text, model_id: TTS_MODEL, voice_settings: VOICE_SETTINGS }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`ElevenLabs HTTP ${res.status}: ${body.slice(0, 200)}`);
   }
-  const buf = await res.arrayBuffer();
+  return res.arrayBuffer();
+}
+
+// Raw audio in, levelled MP3 out (see audio-master.js). 32 kHz because 44.1 kHz
+// PCM needs the ElevenLabs Pro plan. Any failure falls back to the plain MP3
+// used before 2026-12-29: a quiet episode beats no episode. The fallback only
+// pays for speech twice if the raw audio arrived and couldn't be processed.
+async function synthesize(env, text, diagnostics) {
+  try {
+    const pcm = await requestSpeech(env, text, 'pcm_32000');
+    const { mp3, stats } = masterSpeech(pcm, 32000);
+    diagnostics.push({ step: 'tts', ok: true, bytes: mp3.byteLength, model: TTS_MODEL, mastered: stats });
+    return mp3;
+  } catch (e) {
+    console.error('[ai-podcast] levelled audio failed, using plain MP3:', e);
+    diagnostics.push({ step: 'audio-master', ok: false, error: String(e) });
+  }
+  const buf = await requestSpeech(env, text, 'mp3_44100_128');
   diagnostics.push({ step: 'tts', ok: true, bytes: buf.byteLength, model: TTS_MODEL });
   if (buf.byteLength < 20000) throw new Error(`ElevenLabs returned only ${buf.byteLength} bytes -- treating as failure`);
   return buf;
@@ -591,9 +631,11 @@ export async function runAiPodcast(env, { force = false, dryRun = false, now = n
     bytes: audio.byteLength,
     durationSeconds: Math.round((audio.byteLength * 8) / 128000),
     credits: estCredits,
+    // Loudness before/after, or why the plain MP3 was used instead.
+    audio: diagnostics.find((d) => d.step === 'audio-master')?.error || diagnostics.find((d) => d.mastered)?.mastered || null,
   };
   await env.PODCAST_KV.put(`ai:pod:episode:${today}`, JSON.stringify(episode));
-  const { script: _omit, unresolvedIssues: _u, ...manifestEntry } = episode;
+  const { script: _omit, unresolvedIssues: _u, audio: _a, ...manifestEntry } = episode;
   await env.PODCAST_KV.put('ai:pod:manifest', JSON.stringify([manifestEntry, ...prior].slice(0, MANIFEST_CAP)));
 
   return { ok: true, day: today, episode: manifestEntry, ledger, diagnostics };
