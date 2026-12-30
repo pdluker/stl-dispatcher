@@ -399,7 +399,6 @@ const SCHEDULED_OUTPUTS = [
   // runs at 11:55 and only looks at slots older than OUTPUT_GRACE_MIN (40 min),
   // so an 11:30 slot would be judged a day late. Same reason rails uses 11:00.
   { job: "pod:feed", feed: "https://pod.stluker.com/feed.xml", at: [11, 0], on: () => true },                                   // daily
-  { job: "podcast:feed", feed: "https://pokepod.stluker.com/feed.xml", at: [9, 0], on: (d) => d.getUTCDate() === 1 },               // 0 9 1 * *
   { job: "innovation-daily:feed", feed: "https://innovation.stluker.com/feed.xml", at: [11, 0], on: (d) => d.getUTCDay() === 2 }, // TUE
   { job: "bigbuilds:feed", feed: "https://builds.stluker.com/feed.xml", at: [13, 0], on: (d) => d.getUTCDay() === 4 },                 // THU
   { job: "mech-match:feed", feed: "https://mechmatch.stluker.com/feed.xml", at: [12, 0], on: (d) => d.getUTCDay() === 1 },   // MON
