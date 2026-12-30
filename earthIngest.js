@@ -78,7 +78,9 @@ const NMSZ_BBOX = { minlatitude: 35.0, maxlatitude: 38.5, minlongitude: -91.5, m
 const YELLOWSTONE_BBOX = { minlatitude: 44.0, maxlatitude: 45.2, minlongitude: -111.3, maxlongitude: -109.7 };
 import { BROWSER_UA } from "./fetch-source.js";
 import { MODELS, postMessages, readMessage } from "./anthropic.js";
-const USER_AGENT = "stluker.com earth-ingest/1.0 (contact: pdluker@gmail.com)";
+// CHANGED 2026-12-30: identifies by website, not a personal email address
+// (same form as space-ingest.js).
+const USER_AGENT = "stluker-earth-dashboard/1.0 (+https://earth.stluker.com)";
 const GVP_MAX_AGE_MS = 20 * 3600 * 1000; // CHANGED 2026-11-19: was 6 days. The Supabase copy refreshes every 3 h; holding our copy for 6 days kept the 8-14 October report on air while Supabase already had 5-11 November (Nov 19). // re-fetch GVP at most ~weekly
 // Bump this whenever parseGvpRss's output shape changes (new fields, fixed
 // bugs, etc). A cached volcanoes block with a missing/older version is
@@ -87,7 +89,7 @@ const GVP_MAX_AGE_MS = 20 * 3600 * 1000; // CHANGED 2026-11-19: was 6 days. The 
 // which is exactly what happened on 2026-07-23: the coordinate/encoding
 // fixes were deployed but the cached pre-fix data kept getting served
 // because only time-based staleness was checked, not a schema change.
-const GVP_SCHEMA_VERSION = 2;
+const GVP_SCHEMA_VERSION = 3; // 3 (2026-12-30): descriptions end at a full sentence
 // 2026-10-09: GVP's RSS answers Cloudflare's egress with HTTP 403 (it returns 200
 // from elsewhere), so a failed weekly refetch is expected for now. Carrying
 // forward a weekly report for up to two weeks is fine; only after that does
@@ -272,6 +274,20 @@ function parseHansElevated(json) {
     }));
 }
 
+// ADDED 2026-12-30: a flat slice(0, 220) cut reports mid-sentence ("lava flows
+// from vents along the"), and the podcast read the fragment as a whole fact.
+// Keeps the full sentences that fit; a longer first sentence is cut at a word.
+function endAtSentence(text, max = 330) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  let end = 0;
+  for (const m of t.matchAll(/[.!?](?=\s+[A-Z])/g)) {
+    if (m.index + 1 > max) break;
+    end = m.index + 1;
+  }
+  return end ? t.slice(0, end) : t.slice(0, t.lastIndexOf(" ", max));
+}
+
 function parseGvpRss(xmlText) {
   if (!xmlText || typeof xmlText !== "string") return [];
   const items = [];
@@ -296,12 +312,11 @@ function parseGvpRss(xmlText) {
     const nameMatch = volcanoPart.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
     const reportMatch = reportPart.match(/Report for\s+(.+)/i);
 
-    const description = sanitizeAscii(
+    const description = endAtSentence(sanitizeAscii(
       decodeHtmlEntities(rawDescription)
         .replace(/<[^>]+>/g, "")
         .trim()
-        .slice(0, 220)
-    );
+    ));
 
     items.push({
       id: "gvp-" + title.replace(/[^a-z0-9]+/gi, "-").toLowerCase(),
